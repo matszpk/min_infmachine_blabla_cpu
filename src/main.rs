@@ -638,7 +638,8 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
 }
 
 pub fn blabla_init_data(bits_bits: usize) -> Vec<u32> {
-    let bit_pos = bits_bits << 1;
+    assert!(bits_bits >= 2, "Too small bits bits");
+    let bit_pos = (bits_bits << 1) - 1;
     let mut out = vec![0u32; (bit_pos + 1 + 31) >> 5];
     out[bit_pos >> 5] = 1 << (bit_pos & 31);
     out
