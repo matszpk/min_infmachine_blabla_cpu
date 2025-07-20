@@ -579,21 +579,20 @@ pub fn process_pack<IntoRel, IntoRel2>(
     l.l("end0");
 }
 
-
 // BLABLA CPU:
 // N - length of word (must be power of 2).
 // Registers: R0 (hidden),R1 (hidden),PC,FLAGS (C,Z)
-// 
+//
 // Instr format:
 // Divide into nibbles (4-bit words):
 // opcode,[imm0[,imm1,...]]
 // encoding of imm:
 // [imm0,imm1,imm2,0][imm3,imm4,imm5,0],....[immn-3,immn-2,immn-1,1]
 // immx - x'th bit of immediate value. immediates are unsigned.
-// 
+//
 // Immediate in jumps (including conditional jumps) are relative addresses
 // (with sign extension relative immediate).
-//     
+//
 // version 3:
 // 0: ADC [imm1],[imm0]
 // 1: AND [imm1],[imm0]
@@ -625,7 +624,7 @@ pub fn process_pack<IntoRel, IntoRel2>(
 //
 // Pack format: [field0_0,field1_0,0,....,field0_n,field1_n,1]
 // fieldX_Y - Y'th bit of X'th field.
-// 
+//
 // Workspace layout:
 // In temp_buffer: [stack_space,1,bits_bits,flags,[R0,R1 pack],[PC,SP pack]]
 
