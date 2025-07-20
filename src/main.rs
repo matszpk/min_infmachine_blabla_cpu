@@ -40,8 +40,8 @@ use min_infmachine_lltk::*;
 //
 // Internals:
 // Initialization:
-// In mem_address: [0,....,1] - 1 at (N-1) position in mem_address. Previous bits of
-// mem_address are zero.
+// In mem_address: [0,....,1] - 1 at (2*log2(N)-1) position in mem_address.
+// Previous bits of mem_address are zero.
 //
 // Pack format: [field0_0,field1_0,0,....,field0_n,field1_n,1]
 // fieldX_Y - Y'th bit of X'th field.
