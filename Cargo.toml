@@ -1,0 +1,7 @@
+[package]
+name = "min_infmachine_blabla_cpu"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+min_infmachine_lltk = { path = "../min_infmachine_lltk", version = "0.1.0" }
