@@ -1,4 +1,584 @@
+use min_infmachine_lltk::builder::*;
+use min_infmachine_lltk::handler_builder::*;
 use min_infmachine_lltk::*;
+
+use std::cell::Cell;
+
+thread_local! {
+    static GCOUNTER: Cell<u128> = Cell::new(0);
+    static MACRO_GCOUNTER: Cell<u128> = Cell::new(0);
+}
+
+pub(crate) fn get_inc_gcounter() -> u128 {
+    let old = GCOUNTER.get();
+    GCOUNTER.set(old + 1);
+    old
+}
+
+pub(crate) fn get_gcounter() -> u128 {
+    GCOUNTER.get()
+}
+
+pub(crate) fn get_inc_macro_gcounter() -> u128 {
+    let old = GCOUNTER.get();
+    MACRO_GCOUNTER.set(old + 1);
+    old
+}
+
+pub fn anon_local_labels(b: &mut MIStdSVHBuilder) -> LocalLabels<MIStdSVHBuilder, String> {
+    let label = format!("__anon_{}__", get_inc_gcounter());
+    let mut l = LocalLabels::new(b, &label);
+    l.l("__start__");
+    l
+}
+
+pub fn to_start(b: &mut MIStdSVHBuilder, tb: bool) {
+    let bb = minf_db(tb);
+    b.i(bb);
+    b.i((bb, 1isize, 0isize)); // go to start of mem_address
+}
+
+pub fn back_to_one(b: &mut MIStdSVHBuilder, tb: bool) {
+    let bb = minf_db(tb);
+    let br = minf_dr(tb);
+    b.i(br);
+    b.i((bb, MINF_MR, -1isize, 1isize));
+}
+
+pub fn forward_to_one(b: &mut MIStdSVHBuilder, tb: bool) {
+    let rf = minf_drf(tb);
+    let bb = minf_db(tb);
+    b.i(rf);
+    b.i((rf, bb, 0isize, 1isize));
+}
+
+pub fn inc_mem_address(b: &mut MIStdSVHBuilder) {
+    let mut l = anon_local_labels(b);
+    l.l("loop0");
+    l.i(MINF_MAR); // read mem_address
+    l.i((MINF_MARW1, MINF_MARW0, l.t("end"), 1isize)); // flip bit
+    l.i((MINF_MARF, l.t("loop0")));
+    l.l("end");
+    to_start(b, false);
+}
+
+pub fn dec_mem_address(b: &mut MIStdSVHBuilder) {
+    let mut l = anon_local_labels(b);
+    l.l("loop0");
+    l.i(MINF_MAR); // read mem_address
+    l.i((MINF_MARW1, MINF_MARW0, 1isize, l.t("end"))); // flip bit
+    l.i((MINF_MARF, l.t("loop0")));
+    l.l("end");
+    b.i((MINF_MAB, 1isize, 0isize));
+}
+
+// from_end - start from end of previous pack
+// to_end - go to end of this pack, otherwise skip all pack (to start next pack).
+pub fn skip_pack_forward(
+    b: &mut MIStdSVHBuilder,
+    tb: bool,
+    field_num: usize,
+    from_end: bool,
+    to_end: bool,
+) {
+    let mut l = anon_local_labels(b);
+    let drf = minf_drf(tb);
+    let db = minf_db(tb);
+    if from_end {
+        l.i(drf);
+    }
+    l.l("loop0");
+    for _ in 0..field_num {
+        l.i(drf);
+    }
+    l.i(drf); // read end
+    l.i((
+        MINF_MR,
+        if to_end { db } else { MINF_MR },
+        l.t("loop0"),
+        1isize,
+    ));
+}
+
+// from_end - start from end of next pack
+// to_end - go to end of previous pack, otherwise go to stack this pack.
+// position must be at end of pack
+pub fn skip_pack_backward(
+    b: &mut MIStdSVHBuilder,
+    tb: bool,
+    field_num: usize,
+    from_end: bool,
+    to_end: bool,
+) {
+    let mut l = anon_local_labels(b);
+    let db = minf_db(tb);
+    let dr = minf_dr(tb);
+    let drf = minf_drf(tb);
+    if !from_end {
+        l.i(db);
+    }
+    l.l("loop0");
+    for _ in 0..field_num {
+        l.i(db);
+    }
+    l.i(db);
+    l.i((dr, 2isize, 1isize)); // if start then go to end
+    l.i((
+        MINF_MR,
+        if to_end { MINF_MR } else { drf },
+        l.t("loop0"),
+        1isize,
+    ));
+}
+
+// move fields: field[(X+1)%field_num] = field[X]
+pub fn rotl_fields_pack(b: &mut MIStdSVHBuilder, tb: bool, field_num: usize) {
+    let mut l = anon_local_labels(b);
+    let drf = minf_drf(tb);
+    let db = minf_db(tb);
+    let dr = minf_dr(tb);
+    let (drw0, drw1) = (minf_drw0(tb), minf_drw1(tb));
+    let er = minf_dr(!tb);
+    let (erw0, erw1) = (minf_drw0(!tb), minf_drw1(!tb));
+    assert_ne!(0, field_num);
+    l.l("loop");
+    for _ in 0..field_num - 1 {
+        l.i(drf);
+    }
+    l.i(dr);
+    l.i((erw0, erw1));
+    for _ in 0..field_num - 1 {
+        l.i(db);
+    }
+    l.i(er);
+    l.i((drw0, drw1));
+    if field_num > 1 {
+        l.i((drf, 1isize, 2isize));
+    } else {
+        l.i(drf);
+    }
+    for i in 1..field_num {
+        l.i((drw0, 2isize));
+        l.i((drw1, 1isize));
+        if i + 1 < field_num {
+            l.i((drf, 1isize, 2isize));
+        } else {
+            l.i(drf);
+        }
+    }
+    l.i(drf);
+    l.i((MINF_MR, l.t("loop"), 1isize));
+    l.i(erw0);
+}
+
+// change only needed bits at stop after last processed bit.
+// input_state_num = 1, output_state_num = 2
+fn xxc_fast_pack<IntoRel>(
+    b: &mut MIStdSVHBuilder,
+    inc: bool,
+    tb: bool,
+    field_num: usize,
+    field0: usize,
+    jumps: &[IntoRel],
+) where
+    IntoRel: Clone,
+    MinInfRelSV<String>: From<IntoRel>,
+{
+    let mut l = anon_local_labels(b);
+    let drf = minf_drf(tb);
+    let dr = minf_dr(tb);
+    let (drw0, drw1) = (minf_drw0(tb), minf_drw1(tb));
+    assert!(field0 < field_num);
+    l.switch(1);
+    l.l("loop0");
+    for _ in 0..field0 {
+        l.i(drf);
+    }
+    l.i(dr);
+    if inc {
+        l.i((drw1, drw0, l.t("endloop0"), 1isize));
+    } else {
+        l.i((drw1, drw0, 1isize, l.t("endloop0")));
+    }
+    for _ in field0 + 1..field_num {
+        l.i(drf);
+    }
+    l.i(drf);
+    l.i(drf); // end mark
+    if jumps.is_empty() {
+        // if end then jump to end
+        l.i(MinInfBInstrSV::new([(
+            MINF_MR,
+            l.t("loop0"),
+            (l.t("end"), 1usize, 2),
+        )]));
+    } else {
+        // if end then jump to jumps[1]
+        l.i(MinInfBInstrSV::new([(
+            MINF_MR,
+            l.t("loop0"),
+            jumps[1].clone(),
+        )]));
+    }
+    l.l("endloop0");
+    for _ in field0..field_num {
+        l.i(drf);
+    }
+    if jumps.is_empty() {
+        // jumps to end
+        l.i(MinInfBInstrSV::new([(drf, (l.t("end"), 0, 2))]));
+    } else {
+        // jumps to jumps[0]
+        l.i(MinInfBInstrSV::new([(drf, jumps[0].clone())]));
+    }
+    l.switch(2);
+    l.l("end");
+}
+
+// input_state_num = 1, output_state_num = 2
+pub fn inc_fast_pack<IntoRel>(
+    b: &mut MIStdSVHBuilder,
+    tb: bool,
+    field_num: usize,
+    field0: usize,
+    jumps: &[IntoRel],
+) where
+    IntoRel: Clone,
+    MinInfRelSV<String>: From<IntoRel>,
+{
+    xxc_fast_pack(b, true, tb, field_num, field0, jumps);
+}
+
+// input_state_num = 1, output_state_num = 2
+pub fn dec_fast_pack<IntoRel>(
+    b: &mut MIStdSVHBuilder,
+    tb: bool,
+    field_num: usize,
+    field0: usize,
+    jumps: &[IntoRel],
+) where
+    IntoRel: Clone,
+    MinInfRelSV<String>: From<IntoRel>,
+{
+    xxc_fast_pack(b, false, tb, field_num, field0, jumps);
+}
+
+fn int_apply_table<IntoRel2>(
+    l: &mut LocalLabels<MIStdSVHBuilder, String>,
+    prev_table: &mut Option<(&[usize], usize)>,
+    label_count: &mut usize,
+    func: MinInfFunc,
+    breaks: &[IntoRel2],
+    break_count: &mut usize,
+) where
+    IntoRel2: Clone,
+    MinInfRelSV<String>: From<(String, usize, usize)>,
+    MinInfRelSV<String>: From<IntoRel2>,
+{
+    if let Some((prev_table, next_state_num)) = prev_table.take() {
+        let label = format!("lbl{}", *label_count);
+        l.i(MinInfBInstrSV::new(prev_table.chunks(2).map(|x| {
+            (
+                func,
+                if x[0] < 2 * next_state_num {
+                    MinInfRelSV::<String>::from((l.t(&label), x[0] >> 1, next_state_num))
+                } else {
+                    let i = *break_count;
+                    *break_count += 1;
+                    MinInfRelSV::<String>::from(breaks[i].clone())
+                },
+                if x[1] < 2 * next_state_num {
+                    MinInfRelSV::<String>::from((l.t(&label), x[1] >> 1, next_state_num))
+                } else {
+                    let i = *break_count;
+                    *break_count += 1;
+                    MinInfRelSV::<String>::from(breaks[i].clone())
+                },
+            )
+        })));
+        l.switch(next_state_num);
+        l.l(label);
+        *label_count += 1;
+    } else {
+        l.i(func);
+    }
+}
+
+/// Process fields.
+/// revdir - if true then process in reverse (data position must be at end).
+/// initial_state_num - number of initial states
+/// fields - fields to process in form
+/// (field_number, next_state_num, to_write, transform_table)
+/// table - table of transforms. Index is in form [field_value, previous_state].
+/// Value in form: [new_field_value, next_state] - first bit is field value.
+/// if new_field in table is next_state_num then break calculation jump to break
+/// jumps - list of jumps. if empty then jump to next instruction. Otherwise
+/// jump to particular jump. Jump in form: (label, var_state).
+/// Start and state_num.
+// input_state_num = initial_state_num, output_state_num = initial_state_num
+fn process_fields_int<'a, IntoRel>(
+    b: &'a mut MIStdSVHBuilder,
+    tb: bool,
+    revdir: bool,
+    field_num: usize,
+    initial_state_num: usize,
+    fields: &[(usize, usize, bool, &[usize])],
+    breaks: &[IntoRel],
+    pack_finish: bool,
+) -> LocalLabels<'a, MIStdSVHBuilder, String>
+where
+    IntoRel: Clone,
+    MinInfRelSV<String>: From<IntoRel>,
+    MinInfRelSV<String>: From<(String, usize, usize)>,
+{
+    let mut l = anon_local_labels(b);
+    let drf = minf_drf(tb);
+    let db = minf_db(tb);
+    let dr = minf_dr(tb);
+    let (drw0, drw1) = (minf_drw0(tb), minf_drw1(tb));
+    // check field table length.
+    {
+        let mut state_num = initial_state_num;
+        for field in fields {
+            assert_eq!(field.3.len(), 2 * state_num);
+            state_num = field.1;
+        }
+    }
+    {
+        // check whether no duplicates
+        let mut field_fnos = fields.iter().map(|x| x.0).collect::<Vec<_>>();
+        field_fnos.sort();
+        field_fnos.dedup();
+        assert_eq!(field_fnos.len(), fields.len());
+    }
+    // check fields data: field number and entries of table
+    assert!(
+        fields
+            .iter()
+            .all(|x| x.0 < field_num && x.3.iter().all(|y| *y < 2 * x.1 + 2))
+    );
+    assert_eq!(initial_state_num, fields.last().unwrap().1);
+    // main routine
+    let mut fno = if revdir { field_num } else { 0 };
+    l.switch(initial_state_num);
+    let mut label_count = 0;
+    let mut break_count = 0;
+    l.l("loop0");
+    let next_field_fnos = fields
+        .iter()
+        .skip(1)
+        .map(|x| x.0)
+        .chain(std::iter::once(field_num));
+    let mut prev_table = Option::<(&[usize], usize)>::None;
+    // main generator
+    for ((field_fno, next_state_num, to_write, table), next_field_fno) in
+        fields.into_iter().zip(next_field_fnos)
+    {
+        if fno < *field_fno {
+            for _ in fno..*field_fno {
+                int_apply_table(
+                    &mut l,
+                    &mut prev_table,
+                    &mut label_count,
+                    drf,
+                    breaks,
+                    &mut break_count,
+                );
+            }
+        } else if fno > *field_fno {
+            for _ in *field_fno..fno {
+                int_apply_table(
+                    &mut l,
+                    &mut prev_table,
+                    &mut label_count,
+                    db,
+                    breaks,
+                    &mut break_count,
+                );
+            }
+        }
+        fno = *field_fno;
+        // read field
+        if !to_write && *field_fno < next_field_fno {
+            int_apply_table(
+                &mut l,
+                &mut prev_table,
+                &mut label_count,
+                drf,
+                breaks,
+                &mut break_count,
+            );
+            fno += 1;
+        } else {
+            int_apply_table(
+                &mut l,
+                &mut prev_table,
+                &mut label_count,
+                dr,
+                breaks,
+                &mut break_count,
+            );
+        }
+        // time to apply table
+        prev_table = Some((table, *next_state_num));
+        if *to_write {
+            if let Some((prev_table, next_state_num)) = prev_table.take() {
+                let label = format!("lbl{}", label_count);
+                l.i(MinInfBInstrSV::new(prev_table.chunks(2).map(|x| {
+                    (
+                        if (x[0] & 1) != 0 { drw1 } else { drw0 },
+                        if (x[1] & 1) != 0 { drw1 } else { drw0 },
+                        if x[0] < 2 * next_state_num {
+                            MinInfRelSV::<String>::from((l.t(&label), x[0] >> 1, next_state_num))
+                        } else {
+                            let i = break_count;
+                            break_count += 1;
+                            MinInfRelSV::<String>::from(breaks[i].clone())
+                        },
+                        if x[1] < 2 * next_state_num {
+                            MinInfRelSV::<String>::from((l.t(&label), x[1] >> 1, next_state_num))
+                        } else {
+                            let i = break_count;
+                            break_count += 1;
+                            MinInfRelSV::<String>::from(breaks[i].clone())
+                        },
+                    )
+                })));
+                l.switch(next_state_num);
+                l.l(label);
+                label_count += 1;
+            } else {
+                panic!("Unexpected no table");
+            }
+        }
+    }
+    // finish
+    if revdir {
+        for _ in 0..fno {
+            int_apply_table(
+                &mut l,
+                &mut prev_table,
+                &mut label_count,
+                db,
+                breaks,
+                &mut break_count,
+            );
+        }
+        // go to end of previous bit
+        if pack_finish {
+            int_apply_table(
+                &mut l,
+                &mut prev_table,
+                &mut label_count,
+                db,
+                breaks,
+                &mut break_count,
+            );
+            // finish (read end mark) at process_pack
+        }
+    } else {
+        if fno < field_num {
+            for _ in fno..field_num {
+                int_apply_table(
+                    &mut l,
+                    &mut prev_table,
+                    &mut label_count,
+                    drf,
+                    breaks,
+                    &mut break_count,
+                );
+            }
+        }
+        if pack_finish {
+            int_apply_table(
+                &mut l,
+                &mut prev_table,
+                &mut label_count,
+                drf,
+                breaks,
+                &mut break_count,
+            );
+        }
+    }
+    l
+}
+
+/// Process pack.
+/// revdir - if true then process in reverse (data position must be at end).
+/// initial_state_num - number of initial states
+/// fields - fields to process in form
+/// (field_number, next_state_num, to_write, transform_table)
+/// table - table of transforms. Index is in form [field_value, previous_state].
+/// Value in form: [new_field_value, next_state] - first bit is field value.
+/// if new_field in table is next_state_num then break calculation jump to break
+/// jumps - list of jumps. if empty then jump to next instruction. Otherwise
+/// jump to particular jump. Jump in form: (label, var_state).
+/// Start and state_num.
+// input_state_num = initial_state_num, output_state_num = initial_state_num
+pub fn process_pack<IntoRel, IntoRel2>(
+    b: &mut MIStdSVHBuilder,
+    tb: bool,
+    revdir: bool,
+    field_num: usize,
+    initial_state_num: usize,
+    fields: &[(usize, usize, bool, &[usize])],
+    jumps: &[IntoRel],
+    breaks: &[IntoRel2],
+) where
+    IntoRel: Clone,
+    MinInfRelSV<String>: From<IntoRel>,
+    IntoRel2: Clone,
+    MinInfRelSV<String>: From<IntoRel2>,
+{
+    let dr = minf_dr(tb);
+    if !jumps.is_empty() {
+        // check last next_state_num to jumps length
+        assert_eq!(jumps.len(), fields.last().unwrap().1);
+    }
+    let mut l = process_fields_int::<IntoRel2>(
+        b,
+        tb,
+        revdir,
+        field_num,
+        initial_state_num,
+        fields,
+        breaks,
+        true,
+    );
+    // end of loop
+    if revdir {
+        // if read end mark to check end, if start then go to jumps
+        if jumps.is_empty() {
+            l.i(MinInfBInstrSV::new_func01_many_nc(
+                dr,
+                l.t("end0"),
+                1isize,
+                initial_state_num,
+            ));
+        } else {
+            l.i(MinInfBInstrSV::new(
+                jumps
+                    .into_iter()
+                    .map(|rel: &IntoRel| (dr, rel.clone(), 1isize)),
+            ));
+        }
+    }
+    if jumps.is_empty() {
+        l.i(MinInfBInstrSV::new_func01_many_nc(
+            MINF_MR,
+            l.t("loop0"),
+            l.t("end0"),
+            initial_state_num,
+        ));
+    } else {
+        l.i(MinInfBInstrSV::new(jumps.into_iter().map(
+            |rel: &IntoRel| (MINF_MR, (l.t("loop0"), initial_state_num), rel.clone()),
+        )));
+    }
+    l.switch(initial_state_num);
+    l.l("end0");
+}
+
 
 // BLABLA CPU:
 // N - length of word (must be power of 2).
