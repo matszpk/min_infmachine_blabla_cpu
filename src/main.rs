@@ -47,7 +47,7 @@ use min_infmachine_lltk::*;
 // fieldX_Y - Y'th bit of X'th field.
 // 
 // Workspace layout:
-// In temp_buffer: [1,bits_bits,flags,[R0,R1 pack],[PC,SP pack]]
+// In temp_buffer: [stack_space,1,bits_bits,flags,[R0,R1 pack],[PC,SP pack]]
 
 fn main() {
     println!("Hello, world!");
