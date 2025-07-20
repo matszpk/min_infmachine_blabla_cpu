@@ -614,7 +614,8 @@ pub fn process_pack<IntoRel, IntoRel2>(
 //     imm=0: PUSH imm
 //     imm=1: LDSP
 //     imm=2: WLEN [imm] # store word length to [imm]
-//     imm=3: STOP
+//     imm=3: RET
+//     imm=4: STOP
 //
 // Default stack position: (1<<N)-1. Stack move backward.
 //
