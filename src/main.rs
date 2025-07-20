@@ -1,3 +1,4 @@
+use min_infmachine::*;
 use min_infmachine_lltk::builder::*;
 use min_infmachine_lltk::handler_builder::*;
 use min_infmachine_lltk::*;
@@ -615,7 +616,7 @@ pub fn process_pack<IntoRel, IntoRel2>(
 //     imm=2: WLEN [imm] # store word length to [imm]
 //     imm=3: STOP
 //
-//Default stack position: (1<<N)-1. Stack move backward.
+// Default stack position: (1<<N)-1. Stack move backward.
 //
 // Internals:
 // Initialization:
@@ -628,6 +629,41 @@ pub fn process_pack<IntoRel, IntoRel2>(
 // Workspace layout:
 // In temp_buffer: [stack_space,1,bits_bits,flags,[R0,R1 pack],[PC,SP pack]]
 
+pub fn blabla_init(builder: &mut MIStdSVHBuilder) {
+    builder.i(MINF_STOP);
+}
+
+pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
+    blabla_init(builder);
+}
+
+pub fn blabla_init_data(bits_bits: usize) -> Vec<u32> {
+    let bit_pos = bits_bits << 1;
+    let mut out = vec![0u32; (bit_pos + 1 + 31) >> 5];
+    out[bit_pos >> 5] = 1 << (bit_pos & 31);
+    out
+}
+
 fn main() {
-    println!("Hello, world!");
+    let mut args = std::env::args();
+    args.next().unwrap();
+    let bits_bits: usize = args
+        .next()
+        .expect("expected bits bits")
+        .parse()
+        .expect("expected bits bits");
+    let mut builder = mi_std_sv_hbuilder_new(None, None, 1);
+    blabla_cpu(&mut builder);
+    let (code, labels) = builder.to_code();
+    for (i, c) in code.iter().enumerate() {
+        eprintln!("{}: {}", i, c);
+    }
+    for l in labels {
+        eprintln!("{}: {}", l.0, l.1);
+    }
+    let table = to_table(code);
+    let mut machine = MinInfMachine::<usize>::new_with_table(table).unwrap();
+    machine.mem_address = blabla_init_data(bits_bits);
+    let machine = machine.to_toml().unwrap();
+    println!("{}", machine);
 }

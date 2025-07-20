@@ -4,4 +4,5 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+min_infmachine = { path = "../min_infmachine", version = "0.1.0" }
 min_infmachine_lltk = { path = "../min_infmachine_lltk", version = "0.1.0" }
