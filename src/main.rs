@@ -627,14 +627,37 @@ pub fn process_pack<IntoRel, IntoRel2>(
 // fieldX_Y - Y'th bit of X'th field.
 //
 // Workspace layout:
-// In temp_buffer: [stack_space,1,bits_bits,flags,[R0,R1 pack],[PC,SP pack]]
+// In temp_buffer: [stack_space,1,bits_bits,1,flags,1,[R0,R1 pack],[PC,SP pack]]
+
+const INT_STACK_LEN: usize = 4;
 
 pub fn blabla_init(builder: &mut MIStdSVHBuilder) {
-    builder.i(MINF_STOP);
+    let mut loc = LocalLabels::new(builder, "blabla_init");
+    // skip internal stack
+    for _ in 0..INT_STACK_LEN {
+        loc.i(MINF_TBRF);
+    }
+    loc.i(MINF_TBRW1);
+    loc.i(MINF_TBRF);
+    loc.l("loop0");
+    loc.i(MINF_TBRW0);
+    loc.i(MINF_MARF);
+    loc.i(MINF_MARF);
+    loc.i((MINF_TBRF, MINF_TBRW1, loc.t("loop0"), 1isize));
+    // skip 1 at end of bits_bits
+    loc.i(MINF_TBRF);
+    // skip flags
+    loc.i(MINF_TBRW0);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRW0);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRW1);
+    loc.i(MINF_TBRF);
 }
 
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     blabla_init(builder);
+    builder.i(MINF_STOP);
 }
 
 pub fn blabla_init_data(bits_bits: usize) -> Vec<u32> {
