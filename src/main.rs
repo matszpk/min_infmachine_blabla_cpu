@@ -918,6 +918,7 @@ mod tests {
         r1: u128,
         pc: u128,
         sp: u128,
+        opcode: u8,
     ) -> Vec<u32> {
         let wlen = 1 << bits_bits;
         let data_bits = shift + 1 + 3 + bits_bits + 6 * wlen + 6;
@@ -954,6 +955,11 @@ mod tests {
             let pos = pack1_pos + 3 * bit + 1;
             data[pos >> 5] |= u32::try_from((sp >> bit) & 1).unwrap() << (pos & 31);
         }
+        let opcode_pos = shift + bits_bits + 1 + 3 + 6 * wlen;
+        for bit in 0..5 {
+            let pos = opcode_pos + bit;
+            data[pos >> 5] |= ((u32::from(opcode) >> bit) & 1) << (pos & 31);
+        }
         data
     }
 
@@ -970,7 +976,7 @@ mod tests {
                 machine.temp_buffer_pos = u64::try_from(tb_pos).unwrap();
                 machine.execute();
                 let exp_tb_data =
-                    blabla_tb_data(tb_pos + INT_STACK_LEN, bits_bits, 0, 0, 0, 0, u128::MAX);
+                    blabla_tb_data(tb_pos + INT_STACK_LEN, bits_bits, 0, 0, 0, 0, u128::MAX, 0);
                 assert_eq!(
                     DataEq(&vec![]),
                     DataEq(&machine.mem_address),
@@ -1017,6 +1023,7 @@ mod tests {
                     58531,
                     pc_value,
                     48589,
+                    0,
                 );
                 machine.temp_buffer = exp_tb.clone();
                 machine.temp_buffer_pos = u64::try_from(tb_pos).unwrap();
