@@ -1015,7 +1015,6 @@ mod tests {
             for bits_bits in 2..7 {
                 let wlen = 1 << bits_bits;
                 let mut machine = machine.clone();
-                machine.mem_address = blabla_init_data(bits_bits);
                 let pc_value = 384940115450055910194u128;
                 let exp_tb = blabla_tb_data(
                     tb_pos + INT_STACK_LEN,
