@@ -726,9 +726,13 @@ pub fn blabla_init(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBRW1);
     loc.i(MINF_TBRF);
     // skip opcode
+    loc.i(MINF_TBRW0); // must be cleared
     loc.i(MINF_TBRF);
+    loc.i(MINF_TBRW0); // must be cleared
     loc.i(MINF_TBRF);
+    loc.i(MINF_TBRW0); // must be cleared
     loc.i(MINF_TBRF);
+    loc.i(MINF_TBRW0); // must be cleared
     loc.i(MINF_TBRF);
     loc.i(MINF_TBRW0); // must be cleared
     loc.i(MINF_TBRF);
@@ -740,12 +744,9 @@ pub fn blabla_init(builder: &mut MIStdSVHBuilder) {
     // go back in temp_buffer
     // go back after end of second pack
     loc.i(MINF_TBB);
-    loc.i(MINF_TBB);
-    loc.i(MINF_TBB);
-    loc.i(MINF_TBB);
-    loc.i(MINF_TBB);
+    back_to_one(&mut loc.b, true);
     //
-    skip_pack_backward(&mut loc.b, true, 2, false, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
     loc.i(MINF_TBB);
     back_to_one(&mut loc.b, true);
     loc.i(MINF_TBB);
