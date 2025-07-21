@@ -837,6 +837,7 @@ pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
 }
 
 pub fn blabla_skip_to_stack_top(builder: &mut MIStdSVHBuilder) {
+    // if routine then number of calls must not be greater than 4 because it uses MA stack.
     let mut loc = LocalLabels::new(builder, "blabla_skip_to_stack_top");
     loc.l("start");
     skip_pack_backward(&mut loc.b, true, 2, false, true);
