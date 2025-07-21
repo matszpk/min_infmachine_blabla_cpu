@@ -626,9 +626,9 @@ pub fn to_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) 
 // 9: POP [imm]
 // 10: PUSH imm
 // 11: CHC imm        # set Carry=[imm]
-// 12: CALL imm
-// 13: BCC imm  # if no carry
-// 14: BNE imm  # if not zero
+// 12: BCC imm  # if no carry
+// 13: BNE imm  # if not zero
+// 14: CALL imm
 // 15: LDSP/PUSH/RET/STOP opcode2:
 //     opcode2=0: LDSP [imm]
 //     opcode2=1: WLEN [imm] # store word length to [imm]
