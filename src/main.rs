@@ -650,6 +650,12 @@ pub fn to_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) 
 // In temp_buffer:
 // [stack_space,1,bits_bits,1,flags,1,[R0,R1 pack],[PC,SP pack],
 //  opcode,ext_opcode,1]
+//
+// Hint for ALU operations:
+// Load imm0 to R1 and load [imm0] (then imm0 in mem_address) to R1. Swap R0 and R1.
+// Load imm1 to R1 and load [imm1] (then imm0 in mem_address) to R1.
+// Make operation. Clear lower bits in mem_address. Store result to imm1].
+// Important: Do not carry higher bits of mem_address while loading.
 
 pub const INT_STACK_LEN: usize = 4;
 
