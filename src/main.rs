@@ -839,6 +839,14 @@ pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
 pub fn blabla_skip_to_stack_top(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_skip_to_stack_top");
     loc.l("start");
+    skip_pack_backward(&mut loc.b, true, 2, false, true);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    back_to_one(&mut loc.b, true);
+    loc.i(MINF_TBB);
+    back_to_one(&mut loc.b, true);
+    // loc.i(MINF_MR, ret);
 }
 
 pub fn blabla_load_arg(builder: &mut MIStdSVHBuilder) {
