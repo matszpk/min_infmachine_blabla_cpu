@@ -662,6 +662,7 @@ pub const INT_STACK_LEN: usize = 4;
 pub fn blabla_init(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_init");
     // skip internal stack
+    loc.i(MINF_TBRW1);
     for _ in 0..INT_STACK_LEN {
         loc.i(MINF_TBRF);
     }
@@ -761,10 +762,8 @@ pub fn blabla_init(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBB);
     loc.i(MINF_TBB);
     back_to_one(&mut loc.b, true);
-    // skip internal stack
-    for _ in 0..INT_STACK_LEN {
-        loc.i(MINF_TBB);
-    }
+    loc.i(MINF_TBB);
+    back_to_one(&mut loc.b, true);
 }
 
 // copy PC to mem_address
@@ -924,7 +923,7 @@ mod tests {
     bitmask_xx!(bitmask128, u128);
 
     fn blabla_tb_data(
-        shift: usize,
+        first_shift: usize,
         bits_bits: usize,
         flags: u8,
         r0: u128,
@@ -933,10 +932,12 @@ mod tests {
         sp: u128,
         opcode: u8,
     ) -> Vec<u32> {
+        let shift = first_shift + INT_STACK_LEN;
         let wlen = 1 << bits_bits;
         let data_bits = shift + 1 + 3 + bits_bits + 6 * wlen + 6;
         let mut data = vec![0; (data_bits + 31) >> 5];
         for one_pos in [
+            first_shift,
             shift,
             shift + bits_bits,
             shift + bits_bits + 1 + 2,
@@ -988,8 +989,7 @@ mod tests {
                 machine.mem_address = blabla_init_data(bits_bits);
                 machine.temp_buffer_pos = u64::try_from(tb_pos).unwrap();
                 machine.execute();
-                let exp_tb_data =
-                    blabla_tb_data(tb_pos + INT_STACK_LEN, bits_bits, 0, 0, 0, 0, u128::MAX, 0);
+                let exp_tb_data = blabla_tb_data(tb_pos, bits_bits, 0, 0, 0, 0, u128::MAX, 0);
                 assert_eq!(
                     DataEq(&vec![]),
                     DataEq(&machine.mem_address),
@@ -1027,16 +1027,7 @@ mod tests {
                 let wlen = 1 << bits_bits;
                 let mut machine = machine.clone();
                 let pc_value = 384940115450055910194u128;
-                let exp_tb = blabla_tb_data(
-                    tb_pos + INT_STACK_LEN,
-                    bits_bits,
-                    0,
-                    3482,
-                    58531,
-                    pc_value,
-                    48589,
-                    0,
-                );
+                let exp_tb = blabla_tb_data(tb_pos, bits_bits, 0, 3482, 58531, pc_value, 48589, 0);
                 machine.temp_buffer = exp_tb.clone();
                 machine.temp_buffer_pos = u64::try_from(tb_pos).unwrap();
                 machine.execute();
@@ -1086,18 +1077,10 @@ mod tests {
                     machine.write_memory(vec![0], &vec![opcode_data]);
                     let tb_start = tb_pos + INT_STACK_LEN + bits_bits + 1 + 3 + 6 * wlen;
                     machine.temp_buffer_pos = u64::try_from(tb_start).unwrap();
-                    machine.temp_buffer = blabla_tb_data(
-                        tb_pos + INT_STACK_LEN,
-                        bits_bits,
-                        0,
-                        3482,
-                        58531,
-                        4848392191,
-                        48589,
-                        0,
-                    );
+                    machine.temp_buffer =
+                        blabla_tb_data(tb_pos, bits_bits, 0, 3482, 58531, 4848392191, 48589, 0);
                     let exp_tb = blabla_tb_data(
-                        tb_pos + INT_STACK_LEN,
+                        tb_pos,
                         bits_bits,
                         0,
                         3482,
