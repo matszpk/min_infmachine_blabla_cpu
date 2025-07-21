@@ -619,21 +619,21 @@ pub fn to_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) 
 // 3: LD [imm1],[[imm0]]
 // 4: MOV [imm1],imm0
 // 5: MOV [imm1],[imm0]
-// 6: CHC imm        # set Carry=[imm]
-// 7: ROR [imm]
-// 8: JUMP [imm]
-// 9: CALL imm
-// 10: LDSP [imm]; load stack position (current address) to [imm]
-// 11: BCC imm  # if no carry
-// 12: BNE imm  # if not zero
-// 13: PUSH [imm]  # push R0
-// 14: POP [imm]   # pop R0
-// 15: LDSP/PUSH/RET/STOP imm:
-//     imm=0: PUSH imm
-//     imm=1: WLEN [imm] # store word length to [imm]
-//     imm=2: LDSP
-//     imm=3: RET
-//     imm=5: STOP
+// 6: ROR [imm]
+// 7: PUSH [imm]; load stack position (current address) to [imm]
+// 8: PUSH [imm]  # push R0
+// 9: JUMP [imm]
+// 10: POP [imm]   # pop R0
+// 11: CHC imm        # set Carry=[imm]
+// 12: CALL imm
+// 13: BCC imm  # if no carry
+// 14: BNE imm  # if not zero
+// 15: LDSP/PUSH/RET/STOP opcode2:
+//     opcode2=0: LDSP [imm]
+//     opcode2=1: WLEN [imm] # store word length to [imm]
+//     opcode2=2: LDSP
+//     opcode2=3: RET
+//     opcode2=4: STOP
 //
 // Default stack position: (1<<N)-1. Stack move backward.
 //
