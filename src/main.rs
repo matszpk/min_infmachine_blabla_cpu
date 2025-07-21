@@ -609,8 +609,9 @@ pub fn to_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) 
 // [imm0,imm1,imm2,0][imm3,imm4,imm5,0],....[immn-3,immn-2,immn-1,1]
 // immx - x'th bit of immediate value. immediates are unsigned.
 //
-// Immediate in jumps (including conditional jumps) are relative addresses
-// (with sign extension relative immediate).
+// Immediate in conditional jumps are relative addresses with sign.
+// Sign is first bit of immediate and rest is value of offset.
+// If sign=1 then offset is negative: -value-1.
 //
 // version 3:
 // 0: ADC [imm1],[imm0]
