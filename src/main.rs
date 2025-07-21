@@ -827,7 +827,7 @@ pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
     inc_mem_address(&mut loc.b);
     loc.i(MINF_TBRF);
     loc.i(MINF_TBR);
-    loc.i((MINF_TBB, MINF_TBRF, loc.t("loop1"), 1isize));
+    loc.i((MINF_MR, MINF_TBRF, loc.t("loop1"), 1isize));
     loc.l("endload");
 }
 
