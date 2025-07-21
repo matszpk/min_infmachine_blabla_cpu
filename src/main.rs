@@ -642,7 +642,7 @@ pub fn to_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) 
 // In mem_address: [0,....,1] - 1 at (2*log2(N)-1) position in mem_address.
 // Previous bits of mem_address are zero.
 //
-// Pack format: [field0_0,field1_0,0,....,field0_n,field1_n,1]
+// Pack format: [field0_0,field1_0,0,....,field0_n,field1_n,1,stack_place,opcode,1]
 // fieldX_Y - Y'th bit of X'th field.
 //
 // Workspace layout:
@@ -722,12 +722,11 @@ pub fn blabla_init(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_TBRF, loc.t("pack_loop2")));
     loc.l("pack_loop2_end");
     loc.i(MINF_TBRW1);
-    loc.i(MINF_TBRF);
     loc.i(MINF_MAB);
     loc.i(MINF_MARW0);
     to_start(&mut loc.b, false);
     // go back in temp_buffer
-    skip_pack_backward(&mut loc.b, true, 2, false, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
     loc.i(MINF_TBB);
     back_to_one(&mut loc.b, true);
     loc.i(MINF_TBB);
@@ -767,11 +766,11 @@ pub fn blabla_pc_to_ma(builder: &mut MIStdSVHBuilder) {
     to_start(&mut loc.b, false);
 }
 
-pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
-    let mut loc = LocalLabels::new(builder, "blabla_load_opcode");
-    // after end of workspace
-    // blabla
-}
+// pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
+//     let mut loc = LocalLabels::new(builder, "blabla_load_opcode");
+//     // after end of workspace
+//     // blabla
+// }
 
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     blabla_init(builder);
