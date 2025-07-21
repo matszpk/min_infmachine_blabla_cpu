@@ -724,11 +724,28 @@ pub fn blabla_init(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_TBRF, loc.t("pack_loop2")));
     loc.l("pack_loop2_end");
     loc.i(MINF_TBRW1);
+    loc.i(MINF_TBRF);
+    // skip opcode
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRW0); // must be cleared
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRW1);
+    //
     loc.i(MINF_MAB);
     loc.i(MINF_MARW0);
     to_start(&mut loc.b, false);
     // go back in temp_buffer
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    // go back after end of second pack
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    //
+    skip_pack_backward(&mut loc.b, true, 2, false, true);
     loc.i(MINF_TBB);
     back_to_one(&mut loc.b, true);
     loc.i(MINF_TBB);
@@ -777,7 +794,7 @@ pub fn blabla_pc_to_ma(builder: &mut MIStdSVHBuilder) {
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     blabla_init(builder);
     builder.l("main_loop");
-    blabla_pc_to_ma(builder);
+    // blabla_pc_to_ma(builder);
     builder.i(MINF_STOP);
 }
 
@@ -864,7 +881,7 @@ mod tests {
         sp: u128,
     ) -> Vec<u32> {
         let wlen = 1 << bits_bits;
-        let data_bits = shift + 1 + 3 + bits_bits + 6 * wlen;
+        let data_bits = shift + 1 + 3 + bits_bits + 6 * wlen + 6;
         let mut data = vec![0; (data_bits + 31) >> 5];
         for one_pos in [
             shift,
@@ -872,6 +889,7 @@ mod tests {
             shift + bits_bits + 1 + 2,
             shift + bits_bits + 1 + 3 + 3 * wlen - 1,
             shift + bits_bits + 1 + 3 + 6 * wlen - 1,
+            shift + bits_bits + 1 + 3 + 6 * wlen + 5,
         ] {
             data[one_pos >> 5] |= 1 << (one_pos & 31);
         }
