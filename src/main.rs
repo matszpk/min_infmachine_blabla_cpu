@@ -786,16 +786,49 @@ pub fn blabla_pc_to_ma(builder: &mut MIStdSVHBuilder) {
     to_start(&mut loc.b, false);
 }
 
-// pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
-//     let mut loc = LocalLabels::new(builder, "blabla_load_opcode");
-//     // after end of workspace
-//     // blabla
-// }
+pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
+    let mut loc = LocalLabels::new(builder, "blabla_load_opcode");
+    // after end of workspace
+    loc.l("start");
+    loc.i(MINF_TBRW1);
+    // load first 4-bit word with checking whether is 15
+    loc.l("loop0");
+    loc.i(MINF_MR);
+    loc.i((MINF_TBRW0, MINF_TBRW1, loc.t("set0"), 1isize));
+    loc.i((MINF_MR, loc.t("set0"), loc.t("set1")));
+    loc.l("set0");
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRW0);
+    loc.l("set1");
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRW1);
+    loc.l("setend");
+    inc_mem_address(&mut loc.b);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBB, loc.t("loop0"), 1isize));
+    // at last bit
+    loc.i(MINF_TBR);
+    // if finish if not extended opcode
+    loc.i((MINF_TBRF, MINF_TBB, loc.t("endload"), 1isize));
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.l("loop1");
+    loc.i(MINF_MR);
+    loc.i((MINF_TBRW0, MINF_TBRW1));
+    inc_mem_address(&mut loc.b);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBB, MINF_TBRF, loc.t("loop1"), 1isize));
+    loc.l("endload");
+}
 
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     blabla_init(builder);
     builder.l("main_loop");
     blabla_pc_to_ma(builder);
+    blabla_load_opcode(builder);
     builder.i(MINF_STOP);
 }
 
