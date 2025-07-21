@@ -630,7 +630,7 @@ pub fn process_pack<IntoRel, IntoRel2>(
 // Workspace layout:
 // In temp_buffer: [stack_space,1,bits_bits,1,flags,1,[R0,R1 pack],[PC,SP pack]]
 
-const INT_STACK_LEN: usize = 4;
+pub const INT_STACK_LEN: usize = 4;
 
 pub fn blabla_init(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_init");
@@ -735,6 +735,130 @@ pub fn blabla_init_data(bits_bits: usize) -> Vec<u32> {
     out[bit_pos >> 5] = 1 << (bit_pos & 31);
     out
 }
+
+//
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Copy, Clone, Debug)]
+    pub struct DataEq<'a>(pub &'a [u32]);
+
+    impl<'a> PartialEq for DataEq<'a> {
+        fn eq(&self, other: &Self) -> bool {
+            let (a, b) = (self.0, other.0);
+            let len = std::cmp::max(a.len(), b.len());
+            for i in 0..len {
+                if *a.get(i).unwrap_or(&0) != *b.get(i).unwrap_or(&0) {
+                    return false;
+                }
+            }
+            true
+        }
+    }
+
+    pub fn gen_machine(f: impl Fn(&mut MIStdSVHBuilder)) -> MinInfMachine<usize> {
+        let mut b = mi_std_sv_hbuilder_new(None, None, 1);
+        f(&mut b);
+        let code = b.to_code().0;
+        // let (code, labels) = b.to_code();
+        // for (i, c) in code.iter().enumerate() {
+        //     println!("{}: {}", i, c);
+        // }
+        // for l in labels {
+        //     println!("{}: {}", l.0, l.1);
+        // }
+        let table = to_table(code);
+        MinInfMachine::new_with_table(table).unwrap()
+    }
+
+    fn blabla_tb_data(
+        shift: usize,
+        bits_bits: usize,
+        flags: u8,
+        r0: u128,
+        r1: u128,
+        pc: u128,
+        sp: u128,
+    ) -> Vec<u32> {
+        let wlen = 1 << bits_bits;
+        let data_bits = shift + 1 + 3 + bits_bits + 6 * wlen;
+        let mut data = vec![0; (data_bits + 31) >> 5];
+        for one_pos in [
+            shift,
+            shift + bits_bits,
+            shift + bits_bits + 1 + 2,
+            shift + bits_bits + 1 + 3 + 3 * wlen - 1,
+            shift + bits_bits + 1 + 3 + 6 * wlen - 1,
+        ] {
+            data[one_pos >> 5] |= 1 << (one_pos & 31);
+        }
+        let flag_pos = shift + bits_bits + 1;
+        // flags
+        for bit in 0..2 {
+            let pos = flag_pos + bit;
+            data[pos >> 5] |= u32::from((flags >> bit) & 1) << (pos & 31);
+        }
+        let pack0_pos = shift + bits_bits + 1 + 3;
+        // set pack: R0, R1.
+        for bit in 0..wlen {
+            let pos = pack0_pos + 3 * bit;
+            data[pos >> 5] |= u32::try_from((r0 >> bit) & 1).unwrap() << (pos & 31);
+            let pos = pack0_pos + 3 * bit + 1;
+            data[pos >> 5] |= u32::try_from((r1 >> bit) & 1).unwrap() << (pos & 31);
+        }
+        // set pack: PC, SP.
+        let pack1_pos = shift + bits_bits + 1 + 3 + 3 * wlen;
+        for bit in 0..wlen {
+            let pos = pack1_pos + 3 * bit;
+            data[pos >> 5] |= u32::try_from((pc >> bit) & 1).unwrap() << (pos & 31);
+            let pos = pack1_pos + 3 * bit + 1;
+            data[pos >> 5] |= u32::try_from((sp >> bit) & 1).unwrap() << (pos & 31);
+        }
+        data
+    }
+
+    #[test]
+    fn test_blabla_init() {
+        let machine = gen_machine(|builder| {
+            blabla_init(builder);
+            builder.i(MINF_STOP);
+        });
+        for tb_pos in [0usize, 5, 15] {
+            for bits_bits in 2..7 {
+                let mut machine = machine.clone();
+                machine.mem_address = blabla_init_data(bits_bits);
+                machine.temp_buffer_pos = u64::try_from(tb_pos).unwrap();
+                machine.execute();
+                let exp_tb_data =
+                    blabla_tb_data(tb_pos + INT_STACK_LEN, bits_bits, 0, 0, 0, 0, u128::MAX);
+                assert_eq!(
+                    DataEq(&vec![]),
+                    DataEq(&machine.mem_address),
+                    "{} {}",
+                    tb_pos,
+                    bits_bits
+                );
+                assert_eq!(0, machine.mem_address_pos, "{} {}", tb_pos, bits_bits);
+                assert_eq!(
+                    DataEq(&exp_tb_data),
+                    DataEq(&machine.temp_buffer),
+                    "{} {}",
+                    tb_pos,
+                    bits_bits
+                );
+                assert_eq!(
+                    u64::try_from(tb_pos).unwrap(),
+                    machine.temp_buffer_pos,
+                    "{} {}",
+                    tb_pos,
+                    bits_bits
+                );
+            }
+        }
+    }
+}
+//
 
 fn main() {
     let mut args = std::env::args();
