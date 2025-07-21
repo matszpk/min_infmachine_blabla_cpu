@@ -642,11 +642,13 @@ pub fn to_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) 
 // In mem_address: [0,....,1] - 1 at (2*log2(N)-1) position in mem_address.
 // Previous bits of mem_address are zero.
 //
-// Pack format: [field0_0,field1_0,0,....,field0_n,field1_n,1,stack_place,opcode,1]
+// Pack format: [field0_0,field1_0,...,0,....,field0_n,field1_n,...,1]
 // fieldX_Y - Y'th bit of X'th field.
 //
 // Workspace layout:
-// In temp_buffer: [stack_space,1,bits_bits,1,flags,1,[R0,R1 pack],[PC,SP pack]]
+// In temp_buffer:
+// [stack_space,1,bits_bits,1,flags,1,[R0,R1 pack],[PC,SP pack],
+//  opcode,ext_opcode,1]
 
 pub const INT_STACK_LEN: usize = 4;
 
