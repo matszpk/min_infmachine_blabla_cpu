@@ -616,13 +616,13 @@ pub fn to_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) 
 // 0: ADC [imm1],[imm0]
 // 1: AND [imm1],[imm0]
 // 2: XOR [imm1],[imm0]
-// 3: ROR [imm]
-// 4: LD [imm1],[[imm0]]
-// 5: MOV [imm1],imm0
+// 3: LD [imm1],[[imm0]]
+// 4: MOV [imm1],imm0
+// 5: MOV [imm1],[imm0]
 // 6: CHC imm        # set Carry=[imm]
-// 7: JUMP [imm]
-// 8: CALL imm
-// 9: MOV [imm1],[imm0]
+// 7: ROR [imm]
+// 8: JUMP [imm]
+// 9: CALL imm
 // 10: LDSP [imm]; load stack position (current address) to [imm]
 // 11: BCC imm  # if no carry
 // 12: BNE imm  # if not zero
@@ -630,10 +630,10 @@ pub fn to_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) 
 // 14: POP [imm]   # pop R0
 // 15: LDSP/PUSH/RET/STOP imm:
 //     imm=0: PUSH imm
-//     imm=1: LDSP
-//     imm=2: WLEN [imm] # store word length to [imm]
+//     imm=1: WLEN [imm] # store word length to [imm]
+//     imm=2: LDSP
 //     imm=3: RET
-//     imm=4: STOP
+//     imm=5: STOP
 //
 // Default stack position: (1<<N)-1. Stack move backward.
 //
@@ -794,7 +794,7 @@ pub fn blabla_pc_to_ma(builder: &mut MIStdSVHBuilder) {
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     blabla_init(builder);
     builder.l("main_loop");
-    // blabla_pc_to_ma(builder);
+    blabla_pc_to_ma(builder);
     builder.i(MINF_STOP);
 }
 
