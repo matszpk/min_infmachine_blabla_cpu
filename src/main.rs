@@ -831,6 +831,11 @@ pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
     loc.l("endload");
 }
 
+pub fn blabla_load_args(builder: &mut MIStdSVHBuilder) {
+    let mut loc = LocalLabels::new(builder, "blabla_load_args");
+    loc.l("start");
+}
+
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     blabla_init(builder);
     builder.l("main_loop");
