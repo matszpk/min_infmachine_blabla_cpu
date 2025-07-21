@@ -705,7 +705,22 @@ pub fn blabla_init(builder: &mut MIStdSVHBuilder) {
     loc.l("pack_loop2_end");
     loc.i(MINF_TBRW1);
     loc.i(MINF_TBRF);
+    loc.i(MINF_MAB);
+    loc.i(MINF_MARW0);
     to_start(&mut loc.b, false);
+    // go back in temp_buffer
+    skip_pack_backward(&mut loc.b, true, 2, false, true);
+    loc.i(MINF_TBB);
+    back_to_one(&mut loc.b, true);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    back_to_one(&mut loc.b, true);
+    // skip internal stack
+    for _ in 0..INT_STACK_LEN {
+        loc.i(MINF_TBB);
+    }
 }
 
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
