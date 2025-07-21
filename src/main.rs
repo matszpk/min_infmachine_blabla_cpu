@@ -767,6 +767,12 @@ pub fn blabla_pc_to_ma(builder: &mut MIStdSVHBuilder) {
     to_start(&mut loc.b, false);
 }
 
+pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
+    let mut loc = LocalLabels::new(builder, "blabla_load_opcode");
+    // after end of workspace
+    // blabla
+}
+
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     blabla_init(builder);
     builder.l("main_loop");
