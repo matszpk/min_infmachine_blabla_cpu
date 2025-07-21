@@ -621,9 +621,9 @@ pub fn to_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) 
 // 5: MOV [imm1],[imm0]
 // 6: ROR [imm]
 // 7: PUSH [imm]; load stack position (current address) to [imm]
-// 8: PUSH [imm]  # push R0
-// 9: JUMP [imm]
-// 10: POP [imm]   # pop R0
+// 8: JUMP [imm]
+// 9: POP [imm]
+// 10: PUSH imm
 // 11: CHC imm        # set Carry=[imm]
 // 12: CALL imm
 // 13: BCC imm  # if no carry
