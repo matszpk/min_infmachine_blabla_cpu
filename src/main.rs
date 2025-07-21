@@ -580,6 +580,24 @@ pub fn process_pack<IntoRel, IntoRel2>(
     l.l("end0");
 }
 
+pub fn to_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) {
+    let mut l = anon_local_labels(b);
+    let drf = MINF_TBRF;
+    assert!(field < field_num);
+    l.l("loop0");
+    for _ in 0..field {
+        l.i(drf);
+    }
+    l.i(drf);
+    l.i((MINF_MARW0, MINF_MARW1));
+    for _ in field + 1..field_num {
+        l.i(drf);
+    }
+    l.i(drf);
+    l.i((MINF_MARF, l.t("loop0"), 1isize));
+    l.l("end");
+}
+
 // BLABLA CPU:
 // N - length of word (must be power of 2).
 // Registers: R0 (hidden),R1 (hidden),PC,FLAGS (C,Z)
@@ -723,8 +741,36 @@ pub fn blabla_init(builder: &mut MIStdSVHBuilder) {
     }
 }
 
+// copy PC to mem_address
+pub fn blabla_pc_to_ma(builder: &mut MIStdSVHBuilder) {
+    let mut loc = LocalLabels::new(builder, "blabla_pc_to_ma");
+    // skip internal stack
+    for _ in 0..INT_STACK_LEN {
+        loc.i(MINF_TBRF);
+    }
+    // at start of workspace
+    loc.i(MINF_TBRF);
+    forward_to_one(&mut loc.b, true);
+    loc.l("l1");
+    loc.i(MINF_TBRF);
+    // skip flags
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.l("l2");
+    // skip R0,R1 pack
+    skip_pack_forward(&mut loc.b, true, 2, false, false);
+    loc.i(MINF_MARF);
+    loc.i(MINF_MARF);
+    loc.l("l3");
+    to_memaddr_pack(&mut loc.b, 2, 0);
+    to_start(&mut loc.b, false);
+}
+
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     blabla_init(builder);
+    builder.l("main_loop");
+    blabla_pc_to_ma(builder);
     builder.i(MINF_STOP);
 }
 
@@ -740,6 +786,7 @@ pub fn blabla_init_data(bits_bits: usize) -> Vec<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fmt::Debug;
 
     #[derive(Copy, Clone, Debug)]
     pub struct DataEq<'a>(pub &'a [u32]);
@@ -771,6 +818,34 @@ mod tests {
         let table = to_table(code);
         MinInfMachine::new_with_table(table).unwrap()
     }
+
+    pub fn vec32_from_u128(v: u128, bits: usize) -> Vec<u32> {
+        let mask = (1u128 << 32) - 1;
+        (0..(bits + 31) >> 5)
+            .map(|i| u32::try_from((v >> (i << 5)) & mask).unwrap())
+            .collect()
+    }
+
+    macro_rules! bitmask_xx {
+        ($name:ident, $t:ty) => {
+            #[inline]
+            pub fn $name<T>(sh: T) -> $t
+            where
+                u8: TryFrom<T>,
+                T: TryFrom<u32> + PartialOrd + Ord,
+                <u8 as TryFrom<T>>::Error: Debug,
+                <T as TryFrom<u32>>::Error: Debug,
+            {
+                if sh < T::try_from(<$t>::BITS).unwrap() {
+                    (<$t>::from(1u8) << u8::try_from(sh).unwrap()) - 1
+                } else {
+                    <$t>::MAX
+                }
+            }
+        };
+    }
+
+    bitmask_xx!(bitmask128, u128);
 
     fn blabla_tb_data(
         shift: usize,
@@ -850,6 +925,57 @@ mod tests {
                 assert_eq!(
                     u64::try_from(tb_pos).unwrap(),
                     machine.temp_buffer_pos,
+                    "{} {}",
+                    tb_pos,
+                    bits_bits
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_blabla_pc_to_ma() {
+        let machine = gen_machine(|builder| {
+            blabla_pc_to_ma(builder);
+            builder.i(MINF_STOP);
+        });
+        for tb_pos in [0usize, 5, 15] {
+            for bits_bits in 2..7 {
+                let wlen = 1 << bits_bits;
+                let mut machine = machine.clone();
+                machine.mem_address = blabla_init_data(bits_bits);
+                let pc_value = 384940115450055910194u128;
+                let exp_tb = blabla_tb_data(
+                    tb_pos + INT_STACK_LEN,
+                    bits_bits,
+                    0,
+                    3482,
+                    58531,
+                    pc_value,
+                    48589,
+                );
+                machine.temp_buffer = exp_tb.clone();
+                machine.temp_buffer_pos = u64::try_from(tb_pos).unwrap();
+                machine.execute();
+                let exp_tb_pos =
+                    u64::try_from(tb_pos + INT_STACK_LEN + bits_bits + 1 + 3 + 6 * wlen).unwrap();
+                assert_eq!(0, machine.mem_address_pos, "{} {}", tb_pos, bits_bits);
+                assert_eq!(
+                    exp_tb_pos, machine.temp_buffer_pos,
+                    "{} {}",
+                    tb_pos, bits_bits
+                );
+                let exp_ma = vec32_from_u128((pc_value & bitmask128(wlen)) << 2, wlen + 2);
+                assert_eq!(
+                    DataEq(&exp_ma),
+                    DataEq(&machine.mem_address),
+                    "{} {}",
+                    tb_pos,
+                    bits_bits
+                );
+                assert_eq!(
+                    DataEq(&exp_tb),
+                    DataEq(&machine.temp_buffer),
                     "{} {}",
                     tb_pos,
                     bits_bits
