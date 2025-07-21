@@ -799,7 +799,7 @@ pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_MR, loc.t("set0"), loc.t("set1")));
     loc.l("set0");
     loc.i(MINF_TBRF);
-    loc.i(MINF_TBRW0);
+    loc.i((MINF_TBRW0, loc.t("setend")));
     loc.l("set1");
     loc.i(MINF_TBRF);
     loc.i(MINF_TBRW1);
@@ -808,6 +808,7 @@ pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBRF);
     loc.i(MINF_TBR);
     loc.i((MINF_TBB, loc.t("loop0"), 1isize));
+    loc.l("loop0end");
     // at last bit
     loc.i(MINF_TBR);
     // finish if not extended opcode
