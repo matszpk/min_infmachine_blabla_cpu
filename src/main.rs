@@ -654,6 +654,58 @@ pub fn blabla_init(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBRF);
     loc.i(MINF_TBRW1);
     loc.i(MINF_TBRF);
+    // move back
+    to_start(&mut loc.b, false);
+    // generate pack with registers
+    let pack_loop_cont = loc.t("pack_loop_cont");
+    let pack_loop_end = loc.t("pack_loop_end");
+    loc.l("pack_loop");
+    loc.i(MINF_TBRW0);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRW0);
+    loc.i(MINF_TBRF);
+    inc_fast_pack(
+        &mut loc.b,
+        false,
+        1,
+        0,
+        &[(pack_loop_cont, 0, 1usize), (pack_loop_end, 0, 1usize)],
+    );
+    loc.switch(1);
+    loc.l("pack_loop_cont");
+    to_start(&mut loc.b, false);
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_TBRF, loc.t("pack_loop")));
+    loc.l("pack_loop_end");
+    loc.i(MINF_TBRW1);
+    loc.i(MINF_TBRF);
+    to_start(&mut loc.b, false);
+    // generate next pack with PC and SP.
+    let pack_loop2_cont = loc.t("pack_loop2_cont");
+    let pack_loop2_end = loc.t("pack_loop2_end");
+    loc.l("pack_loop2");
+    // PC field
+    loc.i(MINF_TBRW0);
+    loc.i(MINF_TBRF);
+    // SP field (set to ((1<<N)-1))
+    loc.i(MINF_TBRW1);
+    loc.i(MINF_TBRF);
+    inc_fast_pack(
+        &mut loc.b,
+        false,
+        1,
+        0,
+        &[(pack_loop2_cont, 0, 1usize), (pack_loop2_end, 0, 1usize)],
+    );
+    loc.switch(1);
+    loc.l("pack_loop2_cont");
+    to_start(&mut loc.b, false);
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_TBRF, loc.t("pack_loop2")));
+    loc.l("pack_loop2_end");
+    loc.i(MINF_TBRW1);
+    loc.i(MINF_TBRF);
+    to_start(&mut loc.b, false);
 }
 
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
