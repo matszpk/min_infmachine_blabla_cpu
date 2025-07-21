@@ -1055,6 +1055,80 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn test_blabla_load_opcode() {
+        let machine = gen_machine(|builder| {
+            blabla_load_opcode(builder);
+            builder.i(MINF_STOP);
+        });
+        for tb_pos in [0usize, 5, 15] {
+            for bits_bits in 2..7 {
+                for opcode in (0..15).chain(16..32) {
+                    let wlen = 1 << bits_bits;
+                    let mut machine = machine.clone();
+                    let opcode_data = if opcode < 16 {
+                        opcode & 15
+                    } else {
+                        15 | ((opcode & 15) << 4)
+                    };
+                    machine.write_memory(vec![0], &vec![opcode_data]);
+                    let tb_start = tb_pos + INT_STACK_LEN + bits_bits + 1 + 3 + 6 * wlen;
+                    machine.temp_buffer_pos = u64::try_from(tb_start).unwrap();
+                    machine.temp_buffer = blabla_tb_data(
+                        tb_pos + INT_STACK_LEN,
+                        bits_bits,
+                        0,
+                        3482,
+                        58531,
+                        4848392191,
+                        48589,
+                        0,
+                    );
+                    let exp_tb = blabla_tb_data(
+                        tb_pos + INT_STACK_LEN,
+                        bits_bits,
+                        0,
+                        3482,
+                        58531,
+                        4848392191,
+                        48589,
+                        u8::try_from(opcode).unwrap(),
+                    );
+                    machine.execute();
+                    let exp_ma = if opcode < 16 { vec![4] } else { vec![8] };
+                    assert_eq!(
+                        0, machine.mem_address_pos,
+                        "{} {} {}",
+                        tb_pos, bits_bits, opcode
+                    );
+                    assert_eq!(
+                        u64::try_from(tb_start + 5).unwrap(),
+                        machine.temp_buffer_pos,
+                        "{} {} {}",
+                        tb_pos,
+                        bits_bits,
+                        opcode
+                    );
+                    assert_eq!(
+                        DataEq(&exp_ma),
+                        DataEq(&machine.mem_address),
+                        "{} {}",
+                        tb_pos,
+                        bits_bits
+                    );
+                    assert_eq!(
+                        DataEq(&exp_tb),
+                        DataEq(&machine.temp_buffer),
+                        "{} {} {}",
+                        tb_pos,
+                        bits_bits,
+                        opcode
+                    );
+                }
+            }
+        }
+    }
 }
 //
 
