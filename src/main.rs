@@ -861,8 +861,11 @@ pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
 }
 
 pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
-    builder.add_routine_local("blabla_load_arg", false, |mut loc, ret| {
+    builder.add_routine_local("blabla_load_arg", true, |mut loc, ret| {
         loc.l("start");
+        // set new stack top
+        loc.i(MINF_TBRW1);
+        loc.i(MINF_TBRF);
         loc.b.call_01("blabla_to_pack1", MINF_MR);
         // at R0,R1,pack
         loc.l("loop0");
@@ -883,6 +886,7 @@ pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
         loc.l("loop0end");
         skip_pack_forward(&mut loc.b, true, 2, false, false);
         loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
+        loc.i(MINF_TBRW0); // reset stack top
         loc.i((MINF_MR, ret));
     });
 }
@@ -895,6 +899,14 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     builder.l("main_loop");
     blabla_pc_to_ma(builder);
     blabla_load_opcode(builder);
+    // DEBUG
+    for _ in 0..5 {
+        builder.i(MINF_TBB);
+    }
+    skip_pack_backward(builder, true, 2, false, false);
+    builder.call_01("blabla_back_to_stack_top", MINF_MR);
+    // builder.call_01("blabla_load_arg", MINF_MR);
+    // DEBUG
     builder.i(MINF_STOP);
 }
 
