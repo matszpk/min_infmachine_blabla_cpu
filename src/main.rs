@@ -874,10 +874,11 @@ pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
         loc.i((MINF_TBRW0, MINF_TBRW1));
         loc.i(MINF_TBRF);
         loc.i(MINF_TBRF);
+        // if end of pack1 then FAIL
         loc.i((MINF_MR, MINF_STOP));
         loc.l("skip_endmark");
         inc_mem_address(&mut loc.b);
-        // if end of pack1 then FAIL
+        loc.l("check_imm_end");
         // check if xxx11 bit - then of arg
         loc.i(MINF_MAR);
         loc.i((MINF_MAB, MINF_MAR, loc.t("loop0"), 1isize));
@@ -905,7 +906,7 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     }
     skip_pack_backward(builder, true, 2, false, false);
     builder.call_01("blabla_back_to_stack_top", MINF_MR);
-    // builder.call_01("blabla_load_arg", MINF_MR);
+    builder.call_01("blabla_load_arg", MINF_MR);
     // DEBUG
     builder.i(MINF_STOP);
 }
