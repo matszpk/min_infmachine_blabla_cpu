@@ -880,7 +880,7 @@ pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
         inc_mem_address(&mut loc.b);
         loc.l("check_imm_end");
         // check if xxx11 bit - then of arg
-        loc.i(MINF_MAR);
+        loc.i(MINF_MARF);
         loc.i((MINF_MAB, MINF_MAR, loc.t("loop0"), 1isize));
         loc.i((MINF_MAB, MINF_MR, loc.t("loop0"), 1isize));
         loc.i((MINF_MAB, loc.t("skip_endmark"), 1isize));
