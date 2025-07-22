@@ -885,6 +885,7 @@ pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
         loc.i((MINF_MAB, MINF_MR, loc.t("loop0"), 1isize));
         loc.i((MINF_MAB, loc.t("skip_endmark"), 1isize));
         loc.l("loop0end");
+        inc_mem_address(&mut loc.b); // to end
         skip_pack_forward(&mut loc.b, true, 2, false, false);
         loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
         loc.i(MINF_TBRW0); // reset stack top
