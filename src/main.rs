@@ -858,6 +858,17 @@ pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
     loc.l("endload");
 }
 
+pub fn add_blabla_swap_pack(builder: &mut MIStdSVHBuilder) {
+    // if routine then number of calls must not be greater than 4 because it uses MA stack.
+    builder.add_routine_local("blabla_swap_pack", false, |mut loc, ret| {
+        loc.l("start");
+        rotl_fields_pack(&mut loc.b, true, 2);
+        skip_pack_backward(&mut loc.b, true, 2, false, false);
+        loc.i((MINF_MR, ret));
+        loc.l("end");
+    });
+}
+
 pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
     builder.add_routine_local("blabla_load_arg", true, |mut loc, ret| {
         loc.l("start");
@@ -865,6 +876,7 @@ pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
         loc.i(MINF_TBRW1);
         loc.i(MINF_TBRF);
         loc.b.call_01("blabla_to_pack1", MINF_MR);
+        loc.b.call_01("blabla_swap_pack", MINF_MR);
         // at R0,R1,pack
         loc.l("loop0");
         loc.i(MINF_TBRF);
@@ -899,20 +911,10 @@ pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
     });
 }
 
-pub fn blabla_swap_pack(builder: &mut MIStdSVHBuilder) {
-    // if routine then number of calls must not be greater than 4 because it uses MA stack.
-    builder.add_routine_local("blabla_swap_pack", false, |mut loc, ret| {
-        loc.l("start");
-        rotl_fields_pack(&mut loc.b, true, 2);
-        skip_pack_backward(&mut loc.b, true, 2, false, false);
-        loc.i((MINF_MR, ret));
-        loc.l("end");
-    });
-}
-
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     add_blabla_to_pack1(builder);
     add_blabla_back_to_stack_top(builder);
+    add_blabla_swap_pack(builder);
     add_blabla_load_arg(builder);
     blabla_init(builder);
     builder.l("main_loop");
@@ -1226,6 +1228,7 @@ mod tests {
         let (machine, labels) = gen_machine_with_labels(|builder| {
             add_blabla_to_pack1(builder);
             add_blabla_back_to_stack_top(builder);
+            add_blabla_swap_pack(builder);
             add_blabla_load_arg(builder);
             builder.call_01("blabla_load_arg", MINF_MR);
             builder.i(MINF_STOP);
@@ -1297,7 +1300,7 @@ mod tests {
                             arg_data
                         );
                         let mut exp_tb = blabla_tb_data(
-                            tb_pos, bits_bits, 0, 1133482, arg_value, 3834911, 945811, 0,
+                            tb_pos, bits_bits, 0, 84892, arg_value, 3834911, 945811, 0,
                         );
                         exp_tb[0] &= !(1 << tb_pos); // clear bit at start of stack
                         assert_eq!(
