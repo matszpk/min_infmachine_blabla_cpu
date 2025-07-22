@@ -890,6 +890,7 @@ pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
         loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
         loc.i(MINF_TBRW0); // reset stack top
         loc.i((MINF_MR, ret));
+        loc.l("end");
     });
 }
 
