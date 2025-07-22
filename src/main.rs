@@ -770,9 +770,9 @@ pub fn blabla_init(builder: &mut MIStdSVHBuilder) {
 pub fn blabla_pc_to_ma(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_pc_to_ma");
     // skip internal stack
-    for _ in 0..INT_STACK_LEN {
-        loc.i(MINF_TBRF);
-    }
+    loc.i(MINF_TBRF); // skip 1
+    forward_to_one(&mut loc.b, true);
+    loc.i(MINF_TBRF);
     // at start of workspace
     loc.i(MINF_TBRF);
     forward_to_one(&mut loc.b, true);
