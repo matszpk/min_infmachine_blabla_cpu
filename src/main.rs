@@ -139,7 +139,6 @@ pub fn rotl_fields_pack(b: &mut MIStdSVHBuilder, tb: bool, field_num: usize) {
     let db = minf_db(tb);
     let dr = minf_dr(tb);
     let (drw0, drw1) = (minf_drw0(tb), minf_drw1(tb));
-    let er = minf_dr(!tb);
     let (erw0, erw1) = (minf_drw0(!tb), minf_drw1(!tb));
     assert_ne!(0, field_num);
     l.l("loop");
@@ -151,7 +150,7 @@ pub fn rotl_fields_pack(b: &mut MIStdSVHBuilder, tb: bool, field_num: usize) {
     for _ in 0..field_num - 1 {
         l.i(db);
     }
-    l.i(er);
+    l.i(erw0);
     l.i((drw0, drw1));
     if field_num > 1 {
         l.i((drf, 1isize, 2isize));
@@ -169,7 +168,6 @@ pub fn rotl_fields_pack(b: &mut MIStdSVHBuilder, tb: bool, field_num: usize) {
     }
     l.i(drf);
     l.i((MINF_MR, l.t("loop"), 1isize));
-    l.i(erw0);
 }
 
 // change only needed bits at stop after last processed bit.
@@ -898,6 +896,9 @@ pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
         loc.i((MINF_MR, ret));
         loc.l("end");
     });
+}
+
+pub fn blabla_swap_args(builder: &mut MIStdSVHBuilder) {
 }
 
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
