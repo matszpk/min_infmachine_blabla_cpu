@@ -911,6 +911,13 @@ pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
     });
 }
 
+pub fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
+    let mut loc = LocalLabels::new(builder, "blabla_load_instr_args");
+    loc.l("start");
+    // at end of opcode
+    loc.l("end");
+}
+
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     add_blabla_to_pack1(builder);
     add_blabla_back_to_stack_top(builder);
