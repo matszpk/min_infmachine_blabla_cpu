@@ -766,9 +766,28 @@ pub fn blabla_init(builder: &mut MIStdSVHBuilder) {
     back_to_one(&mut loc.b, true);
 }
 
+pub fn add_blabla_back_to_stack_top(builder: &mut MIStdSVHBuilder) {
+    // if routine then number of calls must not be greater than 4 because it uses MA stack.
+    let (fb, ret) = builder.add_routine("blabla_back_to_stack_top", false);
+    let mut fb = fb.borrow_mut();
+    skip_pack_backward(&mut fb, true, 2, false, true);
+    fb.i(MINF_TBB);
+    // skip flags
+    fb.i(MINF_TBB);
+    fb.i(MINF_TBB);
+    // skip 1
+    fb.i(MINF_TBB);
+    back_to_one(&mut fb, true);
+    fb.i(MINF_TBB);
+    // back_to_one tb
+    fb.i(MINF_TBR);
+    fb.i((MINF_TBB, MINF_MR, -1isize, ret));
+}
+
 // copy PC to mem_address
 pub fn blabla_pc_to_ma(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_pc_to_ma");
+    loc.l("start");
     // skip internal stack
     loc.i(MINF_TBRF); // skip 1
     forward_to_one(&mut loc.b, true);
@@ -836,24 +855,6 @@ pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
     loc.l("endload");
 }
 
-pub fn add_blabla_skip_to_stack_top(builder: &mut MIStdSVHBuilder) {
-    // if routine then number of calls must not be greater than 4 because it uses MA stack.
-    let (fb, ret) = builder.add_routine("blabla_skip_to_stack_top", false);
-    let mut fb = fb.borrow_mut();
-    skip_pack_backward(&mut fb, true, 2, false, true);
-    fb.i(MINF_TBB);
-    // skip flags
-    fb.i(MINF_TBB);
-    fb.i(MINF_TBB);
-    // skip 1
-    fb.i(MINF_TBB);
-    back_to_one(&mut fb, true);
-    fb.i(MINF_TBB);
-    // back_to_one tb
-    fb.i(MINF_TBR);
-    fb.i((MINF_TBB, MINF_MR, -1isize, ret));
-}
-
 pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
     builder.add_routine_local("blabla_load_arg", false, |mut loc, ret| {
         loc.l("start");
@@ -864,7 +865,7 @@ pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
 }
 
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
-    add_blabla_skip_to_stack_top(builder);
+    add_blabla_back_to_stack_top(builder);
     add_blabla_load_arg(builder);
     blabla_init(builder);
     builder.l("main_loop");
