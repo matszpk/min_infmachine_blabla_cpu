@@ -836,18 +836,18 @@ pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
     loc.l("endload");
 }
 
-pub fn blabla_skip_to_stack_top(builder: &mut MIStdSVHBuilder) {
+pub fn add_blabla_skip_to_stack_top(builder: &mut MIStdSVHBuilder) {
     // if routine then number of calls must not be greater than 4 because it uses MA stack.
-    let mut loc = LocalLabels::new(builder, "blabla_skip_to_stack_top");
-    loc.l("start");
-    skip_pack_backward(&mut loc.b, true, 2, false, true);
-    loc.i(MINF_TBB);
-    loc.i(MINF_TBB);
-    loc.i(MINF_TBB);
-    back_to_one(&mut loc.b, true);
-    loc.i(MINF_TBB);
-    back_to_one(&mut loc.b, true);
-    // loc.i(MINF_MR, ret);
+    let (fb, ret) = builder.add_routine("blabla_skip_to_stack_top", false);
+    let mut fb = fb.borrow_mut();
+    skip_pack_backward(&mut fb, true, 2, false, true);
+    fb.i(MINF_TBB);
+    fb.i(MINF_TBB);
+    fb.i(MINF_TBB);
+    back_to_one(&mut fb, true);
+    fb.i(MINF_TBB);
+    back_to_one(&mut fb, true);
+    fb.i((MINF_MR, ret));
 }
 
 pub fn blabla_load_arg(builder: &mut MIStdSVHBuilder) {
@@ -856,6 +856,7 @@ pub fn blabla_load_arg(builder: &mut MIStdSVHBuilder) {
 }
 
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
+    add_blabla_skip_to_stack_top(builder);
     blabla_init(builder);
     builder.l("main_loop");
     blabla_pc_to_ma(builder);
