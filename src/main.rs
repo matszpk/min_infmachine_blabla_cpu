@@ -836,23 +836,6 @@ pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
     loc.l("endload");
 }
 
-pub fn add_routine_helper(
-    builder: &mut MIStdSVHBuilder,
-    name: &str,
-    tb: bool,
-    // function arguments: LocalLabels, return state.
-    body: impl Fn(LocalLabels<MIStdSVHBuilder, String>, String),
-) {
-    let (mut fb, ret) = builder.add_routine(name, tb);
-    use std::borrow::BorrowMut;
-    use std::ops::{Deref, DerefMut};
-    let fb = fb.borrow_mut();
-    let mut fb = fb.deref().deref().borrow_mut();
-    let fb = fb.deref_mut();
-    let loc = LocalLabels::new(fb, name);
-    body(loc, ret);
-}
-
 pub fn add_blabla_skip_to_stack_top(builder: &mut MIStdSVHBuilder) {
     // if routine then number of calls must not be greater than 4 because it uses MA stack.
     let (fb, ret) = builder.add_routine("blabla_skip_to_stack_top", false);
@@ -872,7 +855,7 @@ pub fn add_blabla_skip_to_stack_top(builder: &mut MIStdSVHBuilder) {
 }
 
 pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
-    add_routine_helper(builder, "blabla_load_arg", false, |mut loc, ret| {
+    builder.add_routine_local("blabla_load_arg", false, |mut loc, ret| {
         loc.l("start");
         // at R0,R1,pack
         loc.l("end");
