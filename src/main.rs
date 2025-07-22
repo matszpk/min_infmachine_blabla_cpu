@@ -842,7 +842,10 @@ pub fn add_blabla_skip_to_stack_top(builder: &mut MIStdSVHBuilder) {
     let mut fb = fb.borrow_mut();
     skip_pack_backward(&mut fb, true, 2, false, true);
     fb.i(MINF_TBB);
+    // skip flags
     fb.i(MINF_TBB);
+    fb.i(MINF_TBB);
+    // skip 1
     fb.i(MINF_TBB);
     back_to_one(&mut fb, true);
     fb.i(MINF_TBB);
@@ -861,7 +864,9 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     blabla_init(builder);
     builder.l("main_loop");
     blabla_pc_to_ma(builder);
-    blabla_load_opcode(builder);
+    // blabla_load_opcode(builder);
+    skip_pack_backward(builder, true, 2, false, false);
+    builder.call_01("blabla_skip_to_stack_top", MINF_MR);
     builder.i(MINF_STOP);
 }
 
