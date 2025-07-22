@@ -766,6 +766,24 @@ pub fn blabla_init(builder: &mut MIStdSVHBuilder) {
     back_to_one(&mut loc.b, true);
 }
 
+pub fn add_blabla_to_pack1(builder: &mut MIStdSVHBuilder) {
+    // if routine then number of calls must not be greater than 4 because it uses MA stack.
+    let (fb, ret) = builder.add_routine("blabla_to_pack1", false);
+    let mut fb = fb.borrow_mut();
+    // skip internal stack
+    fb.i(MINF_TBRF); // skip 1
+    forward_to_one(&mut fb, true);
+    fb.i(MINF_TBRF);
+    // at start of workspace
+    fb.i(MINF_TBRF);
+    forward_to_one(&mut fb, true);
+    fb.i(MINF_TBRF);
+    // skip flags
+    fb.i(MINF_TBRF);
+    fb.i(MINF_TBRF);
+    fb.i((MINF_TBRF, ret));
+}
+
 pub fn add_blabla_back_to_stack_top(builder: &mut MIStdSVHBuilder) {
     // if routine then number of calls must not be greater than 4 because it uses MA stack.
     let (fb, ret) = builder.add_routine("blabla_back_to_stack_top", false);
@@ -788,20 +806,7 @@ pub fn add_blabla_back_to_stack_top(builder: &mut MIStdSVHBuilder) {
 pub fn blabla_pc_to_ma(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_pc_to_ma");
     loc.l("start");
-    // skip internal stack
-    loc.i(MINF_TBRF); // skip 1
-    forward_to_one(&mut loc.b, true);
-    loc.i(MINF_TBRF);
-    // at start of workspace
-    loc.i(MINF_TBRF);
-    forward_to_one(&mut loc.b, true);
-    loc.l("l1");
-    loc.i(MINF_TBRF);
-    // skip flags
-    loc.i(MINF_TBRF);
-    loc.i(MINF_TBRF);
-    loc.i(MINF_TBRF);
-    loc.l("l2");
+    loc.b.call_01("blabla_to_pack1", MINF_MR);
     // skip R0,R1 pack
     skip_pack_forward(&mut loc.b, true, 2, false, false);
     loc.i(MINF_MARF);
@@ -865,6 +870,7 @@ pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
 }
 
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
+    add_blabla_to_pack1(builder);
     add_blabla_back_to_stack_top(builder);
     add_blabla_load_arg(builder);
     blabla_init(builder);
@@ -1044,6 +1050,7 @@ mod tests {
     #[test]
     fn test_blabla_pc_to_ma() {
         let machine = gen_machine(|builder| {
+            add_blabla_to_pack1(builder);
             blabla_pc_to_ma(builder);
             builder.i(MINF_STOP);
         });
