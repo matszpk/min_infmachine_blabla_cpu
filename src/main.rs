@@ -900,7 +900,8 @@ pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
 }
 
 pub fn blabla_swap_pack(builder: &mut MIStdSVHBuilder) {
-    builder.add_routine_local("blabla_swap_pack", true, |mut loc, ret| {
+    // if routine then number of calls must not be greater than 4 because it uses MA stack.
+    builder.add_routine_local("blabla_swap_pack", false, |mut loc, ret| {
         loc.l("start");
         rotl_fields_pack(&mut loc.b, true, 2);
         loc.i((MINF_MR, ret));
