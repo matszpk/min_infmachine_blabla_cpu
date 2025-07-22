@@ -892,13 +892,20 @@ pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
         loc.i(MINF_TBRF);
         loc.i((MINF_MR, loc.t("skip_clr_loop"), 1isize));
         loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
-        loc.i(MINF_TBRW0); // reset stack top
-        loc.i((MINF_MR, ret));
+        // reset stack top
+        // IMPORTANT: Set if needed (for example if needed to back to stack top).
+        loc.i((MINF_TBRW0, ret));
         loc.l("end");
     });
 }
 
 pub fn blabla_swap_args(builder: &mut MIStdSVHBuilder) {
+    builder.add_routine_local("blabla_swap_args", true, |mut loc, ret| {
+        loc.l("start");
+        rotl_fields_pack(&mut loc.b, true, 2);
+        loc.i((MINF_MR, ret));
+        loc.l("end");
+    });
 }
 
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
@@ -1244,9 +1251,8 @@ mod tests {
                 ] {
                     let wlen = 1 << bits_bits;
                     let nibble_count = (u128::BITS - arg_data.leading_zeros()) >> 2;
-                    let arg_value = (0..nibble_count).enumerate().fold(0u128, |a, (i, x)| {
-                        a | (((arg_data >> (4 * i)) & 7) << (3 * i))
-                    });
+                    let arg_value = (0..nibble_count)
+                        .fold(0u128, |a, i| a | (((arg_data >> (4 * i)) & 7) << (3 * i)));
                     // println!("Nibble count: {}: {:016o}", nibble_count, arg_value);
                     let mut machine = machine.clone();
                     let ma_start = 0xd620;
