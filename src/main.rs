@@ -875,6 +875,7 @@ pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
         loc.i(MINF_TBRF);
         loc.i(MINF_TBRF);
         // if end of pack1 then FAIL
+        loc.l("fail");
         loc.i((MINF_MR, MINF_STOP));
         loc.l("skip_endmark");
         inc_mem_address(&mut loc.b);
@@ -886,7 +887,12 @@ pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
         loc.i((MINF_MAB, loc.t("skip_endmark"), 1isize));
         loc.l("loop0end");
         inc_mem_address(&mut loc.b); // to end
-        skip_pack_forward(&mut loc.b, true, 2, false, false);
+        loc.l("skip_clr_loop");
+        loc.i(MINF_TBRF);
+        loc.i(MINF_TBRW0);
+        loc.i(MINF_TBRF);
+        loc.i(MINF_TBRF);
+        loc.i((MINF_MR, loc.t("skip_clr_loop"), 1isize));
         loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
         loc.i(MINF_TBRW0); // reset stack top
         loc.i((MINF_MR, ret));
@@ -956,6 +962,22 @@ mod tests {
         // }
         let table = to_table(code);
         MinInfMachine::new_with_table(table).unwrap()
+    }
+
+    pub fn gen_machine_with_labels(
+        f: impl Fn(&mut MIStdSVHBuilder),
+    ) -> (MinInfMachine<usize>, Vec<(String, usize)>) {
+        let mut b = mi_std_sv_hbuilder_new(None, None, 1);
+        f(&mut b);
+        let (code, labels) = b.to_code();
+        // for (i, c) in code.iter().enumerate() {
+        //     println!("{}: {}", i, c);
+        // }
+        // for l in labels {
+        //     println!("{}: {}", l.0, l.1);
+        // }
+        let table = to_table(code);
+        (MinInfMachine::new_with_table(table).unwrap(), labels)
     }
 
     pub fn vec32_from_u128(v: u128, bits: usize) -> Vec<u32> {
@@ -1184,6 +1206,100 @@ mod tests {
                         bits_bits,
                         opcode
                     );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_blabla_load_arg() {
+        let (machine, labels) = gen_machine_with_labels(|builder| {
+            add_blabla_to_pack1(builder);
+            add_blabla_back_to_stack_top(builder);
+            add_blabla_load_arg(builder);
+            builder.call_01("blabla_load_arg", MINF_MR);
+            builder.i(MINF_STOP);
+        });
+        let fail_pos = u64::try_from(
+            labels[labels
+                .binary_search_by_key(&"blabla_load_arg:fail", |(label, _)| label)
+                .unwrap()]
+            .1,
+        )
+        .unwrap();
+        for tb_pos in [0usize, 5, 15] {
+            for bits_bits in 3..7 {
+                for arg_data in [
+                    0xdu128,
+                    0xa,
+                    0xb,
+                    0xe3,
+                    0xa52,
+                    0xd253,
+                    0x92141,
+                    0xe7453016,
+                    0xf1631016350173,
+                    0xc0123456701234567,
+                ] {
+                    let wlen = 1 << bits_bits;
+                    let nibble_count = (u128::BITS - arg_data.leading_zeros()) >> 2;
+                    let arg_value = (0..nibble_count).enumerate().fold(0u128, |a, (i, x)| {
+                        a | (((arg_data >> (4 * i)) & 7) << (3 * i))
+                    });
+                    // println!("Nibble count: {}: {:016o}", nibble_count, arg_value);
+                    let mut machine = machine.clone();
+                    let ma_start = 0xd620;
+                    machine.mem_address = vec![ma_start];
+                    machine.write_memory(vec![0xd620], &vec32_from_u128(arg_data, 128));
+                    machine.temp_buffer =
+                        blabla_tb_data(tb_pos, bits_bits, 0, 1133482, 84892, 3834911, 945811, 0);
+                    machine.temp_buffer_pos = u64::try_from(tb_pos).unwrap();
+                    machine.execute();
+                    assert_eq!(
+                        0, machine.mem_address_pos,
+                        "{} {} {:x}",
+                        tb_pos, bits_bits, arg_data
+                    );
+                    let exp_fail = 3 * nibble_count > wlen;
+                    println!(
+                        "Fail: {} {} {} {} {}",
+                        wlen,
+                        3 * nibble_count,
+                        exp_fail,
+                        fail_pos + 1,
+                        machine.state_u64()
+                    );
+                    assert_eq!(exp_fail, fail_pos + 1 == machine.state_u64());
+                    if !exp_fail {
+                        assert_eq!(
+                            u64::try_from(tb_pos).unwrap(),
+                            machine.temp_buffer_pos,
+                            "{} {} {:x}",
+                            tb_pos,
+                            bits_bits,
+                            arg_data
+                        );
+                        assert_eq!(
+                            DataEq(&vec![ma_start + 4 * nibble_count]),
+                            DataEq(&machine.mem_address),
+                            "{} {} {:x}",
+                            tb_pos,
+                            bits_bits,
+                            arg_data
+                        );
+                        let mut exp_tb = blabla_tb_data(
+                            tb_pos, bits_bits, 0, 1133482, arg_value, 3834911, 945811, 0,
+                        );
+                        exp_tb[0] &= !(1 << tb_pos); // clear bit at start of stack
+                        assert_eq!(
+                            DataEq(&exp_tb),
+                            DataEq(&machine.temp_buffer),
+                            "{} {} {:x}",
+                            tb_pos,
+                            bits_bits,
+                            arg_data
+                        );
+                    }
                 }
             }
         }
