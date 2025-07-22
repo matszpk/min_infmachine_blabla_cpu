@@ -899,8 +899,8 @@ pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
     });
 }
 
-pub fn blabla_swap_args(builder: &mut MIStdSVHBuilder) {
-    builder.add_routine_local("blabla_swap_args", true, |mut loc, ret| {
+pub fn blabla_swap_pack(builder: &mut MIStdSVHBuilder) {
+    builder.add_routine_local("blabla_swap_pack", true, |mut loc, ret| {
         loc.l("start");
         rotl_fields_pack(&mut loc.b, true, 2);
         loc.i((MINF_MR, ret));
