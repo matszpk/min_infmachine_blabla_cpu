@@ -936,6 +936,27 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     builder.call_01("blabla_load_arg", MINF_MR);
     // DEBUG
     builder.i(MINF_STOP);
+    assert!(
+        builder
+            .routine_handler("blabla_to_pack1")
+            .borrow()
+            .label_count()
+            <= 4
+    );
+    assert!(
+        builder
+            .routine_handler("blabla_back_to_stack_top")
+            .borrow()
+            .label_count()
+            <= 4
+    );
+    assert!(
+        builder
+            .routine_handler("blabla_swap_pack")
+            .borrow()
+            .label_count()
+            <= 4
+    );
 }
 
 pub fn blabla_init_data(bits_bits: usize) -> Vec<u32> {
