@@ -863,8 +863,26 @@ pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
 pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
     builder.add_routine_local("blabla_load_arg", false, |mut loc, ret| {
         loc.l("start");
+        loc.b.call_01("blabla_to_pack1", MINF_MR);
         // at R0,R1,pack
-        loc.l("end");
+        loc.l("loop0");
+        loc.i(MINF_TBRF);
+        loc.i(MINF_MR);
+        loc.i((MINF_TBRW0, MINF_TBRW1));
+        loc.i(MINF_TBRF);
+        loc.i(MINF_TBRF);
+        loc.i((MINF_MR, MINF_STOP));
+        loc.l("skip_endmark");
+        inc_mem_address(&mut loc.b);
+        // if end of pack1 then FAIL
+        // check if xxx11 bit - then of arg
+        loc.i(MINF_MAR);
+        loc.i((MINF_MAB, MINF_MAR, loc.t("loop0"), 1isize));
+        loc.i((MINF_MAB, MINF_MR, loc.t("loop0"), 1isize));
+        loc.i((MINF_MAB, loc.t("skip_endmark"), 1isize));
+        loc.l("loop0end");
+        skip_pack_forward(&mut loc.b, true, 2, false, false);
+        loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
         loc.i((MINF_MR, ret));
     });
 }
