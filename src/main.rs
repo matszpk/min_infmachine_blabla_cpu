@@ -846,8 +846,9 @@ pub fn add_blabla_skip_to_stack_top(builder: &mut MIStdSVHBuilder) {
     fb.i(MINF_TBB);
     back_to_one(&mut fb, true);
     fb.i(MINF_TBB);
-    back_to_one(&mut fb, true);
-    fb.i((MINF_MR, ret));
+    // back_to_one tb
+    fb.i(MINF_TBR);
+    fb.i((MINF_TBB, MINF_MR, -1isize, ret));
 }
 
 pub fn blabla_load_arg(builder: &mut MIStdSVHBuilder) {
