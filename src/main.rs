@@ -615,6 +615,56 @@ pub fn from_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize
     l.l("end");
 }
 
+// load from memory to pack without mem_address overflowing.
+pub fn load_no_pack(
+    b: &mut MIStdSVHBuilder,
+    revdir: bool,
+    mem_revdir: bool,
+    field_num: usize,
+    field: usize,
+) {
+    let mut l = anon_local_labels(b);
+    let drf = MINF_TBRF;
+    let db = MINF_TBB;
+    let dr = MINF_TBR;
+    let (drw0, drw1) = (MINF_TBRW0, MINF_TBRW1);
+    assert!(field < field_num);
+    let mut fno = if revdir { field_num } else { 0 };
+    l.l("loop0");
+    if fno < field {
+        for _ in fno..field {
+            l.i(drf);
+        }
+    } else if fno > field {
+        for _ in field..fno {
+            l.i(db);
+        }
+    }
+    fno = field;
+    l.i(MINF_MR);
+    l.i((drw0, drw1));
+    if revdir {
+        for _ in 0..fno {
+            l.i(db);
+        }
+        l.i(db);
+        l.i((dr, l.t("end"), 1isize));
+    } else {
+        for _ in fno..field_num {
+            l.i(drf);
+        }
+        l.i(drf);
+    }
+    l.i((MINF_MR, 1isize, l.t("end")));
+    if mem_revdir {
+        dec_mem_address(&mut l.b);
+    } else {
+        inc_mem_address(&mut l.b);
+    }
+    l.i((MINF_MR, l.t("loop0")));
+    l.l("end");
+}
+
 // BLABLA CPU:
 // N - length of word (must be power of 2).
 // Registers: R0 (hidden),R1 (hidden),PC,FLAGS (C,Z)
@@ -1045,7 +1095,12 @@ pub fn add_blabla_load_indirect(builder: &mut MIStdSVHBuilder) {
         loc.i(MINF_TBRF);
         loc.i((MINF_MARF, loc.t("mamloop"), 1isize));
         loc.l("mamloopend");
-        //
+        // copy to memaddr
+        to_memaddr_pack(&mut loc.b, 2, 1);
+        to_start(&mut loc.b, false);
+        skip_pack_backward(&mut loc.b, true, 2, false, false);
+        // load value from memory
+        load_no_pack(&mut loc.b, false, false, 2, 1);
         //
         loc.b.call_01("blabla_back_to_stack_top1", MINF_MR);
         // reset stack top
