@@ -1095,11 +1095,18 @@ pub fn add_blabla_load_indirect(builder: &mut MIStdSVHBuilder) {
         loc.i(MINF_TBRF);
         loc.i((MINF_MARF, loc.t("mamloop"), 1isize));
         loc.l("mamloopend");
+        // skip flags
+        loc.i(MINF_TBRF);
+        loc.i(MINF_TBRF);
+        loc.i(MINF_TBRF);
         // copy to memaddr
         to_memaddr_pack(&mut loc.b, 2, 1);
+        loc.l("l1");
         to_start(&mut loc.b, false);
+        loc.l("l2");
         skip_pack_backward(&mut loc.b, true, 2, false, false);
         // load value from memory
+        loc.l("l3");
         load_no_pack(&mut loc.b, false, false, 2, 1);
         //
         loc.b.call_01("blabla_back_to_stack_top1", MINF_MR);
@@ -1860,7 +1867,7 @@ mod tests {
 
     #[test]
     fn test_blabla_load_indirect() {
-        let (machine, labels) = gen_machine_with_labels(|builder| {
+        let machine = gen_machine(|builder| {
             add_blabla_to_pack1(builder, 0);
             add_blabla_back_to_stack_top(builder, 0);
             add_blabla_back_to_stack_top(builder, 1);
@@ -1869,7 +1876,63 @@ mod tests {
             builder.i(MINF_STOP);
         });
         for tb_pos in [0usize, 5, 15] {
-            for bits_bits in 3..7 {}
+            for (bits_bits, indaddr, value) in [
+                (3usize, 0xdau128, 0x19u128),
+                (3, 0x5e, 0x9d),
+                (4, 0x48a0, 0xeca2),
+                (4, 0x0427, 0x6c0d),
+                (5, 289440291, 128301101),
+                (5, 0xcda89e39, 0x5c092b31),
+                (6, 3849410102939031, 945485289290111),
+            ] {
+                let wlen = 1 << bits_bits;
+                let mut machine = machine.clone();
+                machine.temp_buffer_pos = u64::try_from(tb_pos).unwrap();
+                machine.temp_buffer =
+                    blabla_tb_data(tb_pos, bits_bits, 0, 834491, indaddr, 845810, 90381, 0);
+                machine_write_mem_cell(&mut machine, bits_bits, indaddr, value);
+                println!("TC: {} {} {} {}", tb_pos, bits_bits, indaddr, value);
+                // println!("{}", machine.clone().to_toml().unwrap());
+                machine.execute();
+                assert_eq!(
+                    0, machine.mem_address_pos,
+                    "{} {} {} {}",
+                    tb_pos, bits_bits, indaddr, value
+                );
+                assert_eq!(
+                    u64::try_from(tb_pos).unwrap(),
+                    machine.temp_buffer_pos,
+                    "{} {} {} {}",
+                    tb_pos,
+                    bits_bits,
+                    indaddr,
+                    value
+                );
+                assert_eq!(
+                    DataEq(&vec32_from_u128(
+                        (indaddr << bits_bits) + u128::try_from(wlen).unwrap() - 1,
+                        wlen + bits_bits
+                    )),
+                    DataEq(&machine.mem_address),
+                    "{} {} {} {}",
+                    tb_pos,
+                    bits_bits,
+                    indaddr,
+                    value
+                );
+                let mut exp_tb =
+                    blabla_tb_data(tb_pos, bits_bits, 0, 834491, value, 845810, 90381, 0);
+                exp_tb[0] &= !(1 << tb_pos); // clear bit at start of stack
+                assert_eq!(
+                    DataEq(&exp_tb),
+                    DataEq(&machine.temp_buffer),
+                    "{} {} {} {}",
+                    tb_pos,
+                    bits_bits,
+                    indaddr,
+                    value
+                );
+            }
         }
     }
 }
