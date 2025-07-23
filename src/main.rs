@@ -878,6 +878,30 @@ pub fn add_blabla_back_to_stack_top(builder: &mut MIStdSVHBuilder, copy: usize) 
     fb.i((MINF_TBB, MINF_MR, -1isize, ret));
 }
 
+pub fn add_blabla_back_to_stack_top_p2(builder: &mut MIStdSVHBuilder, copy: usize) {
+    // if routine then number of calls must not be greater than 4 because it uses MA stack.
+    let name = if copy != 0 {
+        format!("blabla_back_to_stack_top_p2_{}", copy)
+    } else {
+        "blabla_back_to_stack_top_p2".to_string()
+    };
+    let (fb, ret) = builder.add_routine(&name, false);
+    let mut fb = fb.borrow_mut();
+    skip_pack_backward(&mut fb, true, 2, true, true);
+    skip_pack_backward(&mut fb, true, 2, true, true);
+    fb.i(MINF_TBB);
+    // skip flags
+    fb.i(MINF_TBB);
+    fb.i(MINF_TBB);
+    // skip 1
+    fb.i(MINF_TBB);
+    back_to_one(&mut fb, true);
+    fb.i(MINF_TBB);
+    // back_to_one tb
+    fb.i(MINF_TBR);
+    fb.i((MINF_TBB, MINF_MR, -1isize, ret));
+}
+
 // copy PC to mem_address
 pub fn blabla_pc_to_ma(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_pc_to_ma");
@@ -1040,19 +1064,13 @@ pub fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_TBB, loc.t("zero_args_back")));
     //
     loc.l("two_args_back");
-    skip_pack_backward(&mut loc.b, true, 2, true, false);
-    loc.l("two_args_back2");
-    loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
+    loc.b.call_01("blabla_back_to_stack_top_p2", MINF_MR);
     loc.i((MINF_MR, loc.t("two_args")));
     loc.l("one_arg_back");
-    skip_pack_backward(&mut loc.b, true, 2, true, false);
-    loc.l("one_arg_back2");
-    loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
+    loc.b.call_01("blabla_back_to_stack_top_p2", MINF_MR);
     loc.i((MINF_MR, loc.t("one_arg")));
     loc.l("zero_args_back");
-    skip_pack_backward(&mut loc.b, true, 2, true, false);
-    loc.l("zero_args_back2");
-    loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
+    loc.b.call_01("blabla_back_to_stack_top_p2", MINF_MR);
     loc.i((MINF_MR, loc.t("zero_args")));
     //
     loc.l("two_args");
@@ -1111,7 +1129,7 @@ pub fn add_blabla_load_indirect(builder: &mut MIStdSVHBuilder) {
         loc.b.call_01("blabla_swap_pack", MINF_MR);
         load_no_pack(&mut loc.b, false, false, 2, 0);
         //
-        loc.b.call_01("blabla_back_to_stack_top1", MINF_MR);
+        loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
         // reset stack top
         // IMPORTANT: Set if needed (for example if needed to back to stack top).
         loc.i((MINF_TBRW0, ret));
@@ -1125,7 +1143,78 @@ pub fn blabla_load_instr_indirects(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBB);
     loc.i(MINF_TBR);
     loc.i((MINF_TBB, loc.t("opc_0_f"), loc.t("opc_10_1f")));
+    loc.l("opc_0_f");
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBB, loc.t("opc_0_7"), loc.t("opc_8_f")));
+    loc.l("opc_0_7");
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBB, loc.t("opc_0_3"), loc.t("opc_4_7")));
+    loc.l("opc_0_3");
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBB, loc.t("opc_0_1"), loc.t("opc_2_3")));
+    loc.l("opc_0_1");
+    loc.i(MINF_TBR);
+    loc.i((
+        MINF_TBB,
+        loc.t("two_args_twice_back"),
+        loc.t("two_args_back"),
+    ));
+    loc.l("opc_2_3");
+    loc.i(MINF_TBB);
+    loc.i((MINF_TBB, loc.t("two_args_back")));
+    loc.l("opc_4_7");
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBB, loc.t("opc_4_5"), loc.t("opc_6_7")));
+    loc.l("opc_4_5");
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBB, loc.t("two_args_back"), loc.t("one_arg_back")));
+    loc.l("opc_6_7");
+    loc.i((MINF_TBB, loc.t("one_arg_back")));
+    loc.l("opc_8_f");
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBB, loc.t("opc_8_b"), loc.t("opc_c_f")));
+    loc.l("opc_8_b");
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBB, 1isize, loc.t("opc_a_b")));
+    loc.i((MINF_TBB, loc.t("one_arg_back")));
+    loc.l("opc_a_b");
+    loc.i((MINF_TBB, loc.t("zero_args_back")));
+    loc.l("opc_c_f");
+    loc.i(MINF_TBB);
+    loc.i((MINF_TBB, loc.t("zero_args_back")));
+    loc.l("opc_10_1f");
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBB, loc.t("opc_10_17"), loc.t("opc_18_1f")));
+    loc.l("opc_10_17");
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBB, loc.t("opc_10_13"), loc.t("opc_14_17")));
+    loc.l("opc_10_13");
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBB, loc.t("opc_10_11"), loc.t("opc_12_13")));
+    loc.l("opc_10_11");
+    loc.i((MINF_TBB, loc.t("one_arg_back")));
+    loc.l("opc_12_13");
+    loc.i((MINF_TBB, loc.t("zero_args_back")));
+    loc.l("opc_14_17");
+    loc.i(MINF_TBB);
+    loc.i((MINF_TBB, loc.t("zero_args_back")));
+    loc.l("opc_18_1f");
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i((MINF_TBB, loc.t("zero_args_back")));
     // at after opcode
+    loc.l("two_args_twice_back");
+    loc.b.call_01("blabla_back_to_stack_top_p2_1", MINF_MR);
+    loc.i((MINF_MR, loc.t("two_args_twice")));
+    loc.l("two_args_back");
+    loc.b.call_01("blabla_back_to_stack_top_p2_1", MINF_MR);
+    loc.i((MINF_MR, loc.t("two_args")));
+    loc.l("one_arg_back");
+    loc.b.call_01("blabla_back_to_stack_top_p2_1", MINF_MR);
+    loc.i((MINF_MR, loc.t("one_arg")));
+    loc.l("zero_args_back");
+    loc.b.call_01("blabla_back_to_stack_top_p2_1", MINF_MR);
+    loc.i((MINF_MR, loc.t("zero_args")));
     //
     loc.l("two_args_twice");
     loc.b.call_01("blabla_load_indirect", MINF_MR);
@@ -1141,7 +1230,8 @@ pub fn blabla_load_instr_indirects(builder: &mut MIStdSVHBuilder) {
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     add_blabla_to_pack1(builder, 0);
     add_blabla_back_to_stack_top(builder, 0);
-    add_blabla_back_to_stack_top(builder, 1);
+    add_blabla_back_to_stack_top_p2(builder, 0);
+    add_blabla_back_to_stack_top_p2(builder, 1);
     add_blabla_swap_pack(builder);
     add_blabla_load_arg(builder);
     add_blabla_load_indirect(builder);
@@ -1151,6 +1241,7 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     blabla_load_opcode(builder);
     blabla_load_instr_args(builder);
     blabla_ma_to_pc(builder);
+    blabla_load_instr_indirects(builder);
     builder.i(MINF_STOP);
     assert!(
         builder
@@ -1166,9 +1257,23 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
             .label_count()
             <= 4
     );
+    // assert!(
+    //     builder
+    //         .routine_handler("blabla_back_to_stack_top1")
+    //         .borrow()
+    //         .label_count()
+    //         <= 4
+    // );
     assert!(
         builder
-            .routine_handler("blabla_back_to_stack_top1")
+            .routine_handler("blabla_back_to_stack_top_p2")
+            .borrow()
+            .label_count()
+            <= 4
+    );
+    assert!(
+        builder
+            .routine_handler("blabla_back_to_stack_top_p2_1")
             .borrow()
             .label_count()
             <= 4
@@ -1578,6 +1683,7 @@ mod tests {
         let machine = gen_machine(|builder| {
             add_blabla_to_pack1(builder, 0);
             add_blabla_back_to_stack_top(builder, 0);
+            add_blabla_back_to_stack_top_p2(builder, 0);
             add_blabla_swap_pack(builder);
             add_blabla_load_arg(builder);
             blabla_load_instr_args(builder);
