@@ -1745,6 +1745,133 @@ mod tests {
             }
         }
     }
+
+    pub fn vecu32_bit_shift(input: Vec<u32>, shift: usize) -> Vec<u32> {
+        let input_len = input.len();
+        let new_len = input_len + ((shift + 31) >> 5);
+        let mut out = vec![0; new_len];
+        let shift_words = shift >> 5;
+        let shift_bits = shift & 31;
+        if (shift & 31) != 0 {
+            let mut prev = 0;
+            for i in 0..input_len {
+                out[shift_words + i] = (prev >> (32 - shift_bits)) | (input[i] << shift_bits);
+                prev = input[i];
+            }
+            out[shift_words + input_len] = prev >> (32 - shift_bits);
+        } else {
+            out[shift_words..shift_words + input_len].copy_from_slice(&input);
+        }
+        out
+    }
+
+    pub fn u128_from_vec32(v: &[u32]) -> u128 {
+        v.into_iter()
+            .enumerate()
+            .fold(0u128, |a, (i, x)| a | ((*x as u128) << (32 * i)))
+    }
+
+    pub fn machine_read_mem_cell(machine: &MinInfMachine<usize>, wlenb: usize, addr: u128) -> u128 {
+        assert!(wlenb <= 7);
+        let wlen = 1 << wlenb;
+        let mut maddr = vecu32_bit_shift(vec32_from_u128(addr, 128), wlenb);
+        let mut maddr_end = vecu32_bit_shift(vec32_from_u128(addr + 1, 128), wlenb);
+        let addr_mod = maddr[0] & 31;
+        maddr[0] &= !31;
+        if (maddr_end[0] & 31) != 0 {
+            // add 32 to maddr_end
+            let (v, carry) = (maddr_end[0] & !31).overflowing_add(32);
+            maddr_end[0] = v;
+            if carry {
+                let mut add1 = true;
+                for mv in &mut maddr_end[1..] {
+                    let (v, ov) = mv.overflowing_add(1);
+                    *mv = v;
+                    if !ov {
+                        add1 = false;
+                        break;
+                    }
+                }
+                if add1 {
+                    maddr_end.push(1);
+                }
+            }
+        }
+        let mask = if wlen < 128 {
+            (1u128 << wlen) - 1
+        } else {
+            u128::MAX
+        };
+        let words = machine.read_memory(maddr, maddr_end);
+        if addr_mod != 0 {
+            ((words[0] >> addr_mod) as u128) & mask
+        } else {
+            u128_from_vec32(&words) & mask
+        }
+    }
+
+    pub fn machine_write_mem_cell(
+        machine: &mut MinInfMachine<usize>,
+        wlenb: usize,
+        addr: u128,
+        value: u128,
+    ) {
+        assert!(wlenb <= 7);
+        let wlen = 1 << wlenb;
+        let mut maddr = vecu32_bit_shift(vec32_from_u128(addr, 128), wlenb);
+        let mut maddr_end = vecu32_bit_shift(vec32_from_u128(addr + 1, 128), wlenb);
+        let addr_mod = maddr[0] & 31;
+        maddr[0] &= !31;
+        if (maddr_end[0] & 31) != 0 {
+            // add 32 to maddr_end
+            let (v, carry) = (maddr_end[0] & !31).overflowing_add(32);
+            maddr_end[0] = v;
+            if carry {
+                let mut add1 = true;
+                for mv in &mut maddr_end[1..] {
+                    let (v, ov) = mv.overflowing_add(1);
+                    *mv = v;
+                    if !ov {
+                        add1 = false;
+                        break;
+                    }
+                }
+                if add1 {
+                    maddr_end.push(1);
+                }
+            }
+        }
+        let mask = if wlen < 128 {
+            (1u128 << wlen) - 1
+        } else {
+            u128::MAX
+        };
+        if wlen < 32 {
+            let mask32 = u32::try_from(mask).unwrap();
+            let mut words = machine.read_memory(maddr.clone(), maddr_end);
+            words[0] = (words[0] & !(mask32 << addr_mod))
+                | u32::try_from((value & mask) << addr_mod).unwrap();
+            machine.write_memory(maddr, &words);
+        } else {
+            let words = vec32_from_u128(value, wlen);
+            machine.write_memory(maddr, &words);
+        }
+    }
+
+    #[test]
+    fn test_blabla_load_indirect() {
+        let (machine, labels) = gen_machine_with_labels(|builder| {
+            add_blabla_to_pack1(builder, 0);
+            add_blabla_back_to_stack_top(builder, 0);
+            add_blabla_back_to_stack_top(builder, 1);
+            add_blabla_load_indirect(builder);
+            builder.call_01("blabla_load_indirect", MINF_MR);
+            builder.i(MINF_STOP);
+        });
+        for tb_pos in [0usize, 5, 15] {
+            for bits_bits in 3..7 {}
+        }
+    }
 }
 //
 
