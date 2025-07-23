@@ -596,6 +596,25 @@ pub fn to_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) 
     l.l("end");
 }
 
+pub fn from_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) {
+    let mut l = anon_local_labels(b);
+    let drf = MINF_TBRF;
+    let (drw0, drw1) = (MINF_TBRW0, MINF_TBRW1);
+    assert!(field < field_num);
+    l.l("loop0");
+    for _ in 0..field {
+        l.i(drf);
+    }
+    l.i(MINF_MARF);
+    l.i((drw0, drw1));
+    for _ in field..field_num {
+        l.i(drf);
+    }
+    l.i(drf);
+    l.i((MINF_MR, l.t("loop0"), 1isize));
+    l.l("end");
+}
+
 // BLABLA CPU:
 // N - length of word (must be power of 2).
 // Registers: R0 (hidden),R1 (hidden),PC,FLAGS (C,Z)
@@ -763,9 +782,14 @@ pub fn blabla_init(builder: &mut MIStdSVHBuilder) {
     back_to_one(&mut loc.b, true);
 }
 
-pub fn add_blabla_to_pack1(builder: &mut MIStdSVHBuilder) {
+pub fn add_blabla_to_pack1(builder: &mut MIStdSVHBuilder, copy: usize) {
     // if routine then number of calls must not be greater than 4 because it uses MA stack.
-    let (fb, ret) = builder.add_routine("blabla_to_pack1", false);
+    let name = if copy != 0 {
+        format!("blabla_to_pack1{}", copy)
+    } else {
+        "blabla_to_pack1".to_string()
+    };
+    let (fb, ret) = builder.add_routine(&name, false);
     let mut fb = fb.borrow_mut();
     // skip internal stack
     fb.i(MINF_TBRF); // skip 1
@@ -781,9 +805,14 @@ pub fn add_blabla_to_pack1(builder: &mut MIStdSVHBuilder) {
     fb.i((MINF_TBRF, ret));
 }
 
-pub fn add_blabla_back_to_stack_top(builder: &mut MIStdSVHBuilder) {
+pub fn add_blabla_back_to_stack_top(builder: &mut MIStdSVHBuilder, copy: usize) {
     // if routine then number of calls must not be greater than 4 because it uses MA stack.
-    let (fb, ret) = builder.add_routine("blabla_back_to_stack_top", false);
+    let name = if copy != 0 {
+        format!("blabla_back_to_stack_top{}", copy)
+    } else {
+        "blabla_back_to_stack_top".to_string()
+    };
+    let (fb, ret) = builder.add_routine(&name, false);
     let mut fb = fb.borrow_mut();
     skip_pack_backward(&mut fb, true, 2, false, true);
     fb.i(MINF_TBB);
@@ -985,9 +1014,28 @@ pub fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
     loc.l("end");
 }
 
+pub fn blabla_copy_back_pc(builder: &mut MIStdSVHBuilder) {
+    let mut loc = LocalLabels::new(builder, "blabla_copy_back_pc");
+    loc.l("start");
+    loc.i(MINF_TBRW1); // set stack top
+    loc.b.call_01("blabla_to_pack1", MINF_MR);
+    skip_pack_forward(&mut loc.b, true, 2, false, false);
+    loc.i(MINF_MARF);
+    loc.i(MINF_MARF);
+    loc.l("to_ma");
+    from_memaddr_pack(&mut loc.b, 2, 0);
+    skip_pack_backward(&mut loc.b, true, 2, false, false);
+    loc.l("clear_after");
+    loc.i(MINF_MARW0); // clear bit after memaddr
+    to_start(&mut loc.b, false);
+    loc.b.call_01("blabla_back_to_stack_top1", MINF_MR);
+    loc.l("end");
+}
+
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
-    add_blabla_to_pack1(builder);
-    add_blabla_back_to_stack_top(builder);
+    add_blabla_to_pack1(builder, 0);
+    add_blabla_back_to_stack_top(builder, 0);
+    add_blabla_back_to_stack_top(builder, 1);
     add_blabla_swap_pack(builder);
     add_blabla_load_arg(builder);
     blabla_init(builder);
@@ -995,6 +1043,7 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     blabla_pc_to_ma(builder);
     blabla_load_opcode(builder);
     blabla_load_instr_args(builder);
+    blabla_copy_back_pc(builder);
     builder.i(MINF_STOP);
     assert!(
         builder
@@ -1205,7 +1254,7 @@ mod tests {
     #[test]
     fn test_blabla_pc_to_ma() {
         let machine = gen_machine(|builder| {
-            add_blabla_to_pack1(builder);
+            add_blabla_to_pack1(builder, 0);
             blabla_pc_to_ma(builder);
             builder.i(MINF_STOP);
         });
@@ -1321,8 +1370,8 @@ mod tests {
     #[test]
     fn test_blabla_load_arg() {
         let (machine, labels) = gen_machine_with_labels(|builder| {
-            add_blabla_to_pack1(builder);
-            add_blabla_back_to_stack_top(builder);
+            add_blabla_to_pack1(builder, 0);
+            add_blabla_back_to_stack_top(builder, 0);
             add_blabla_swap_pack(builder);
             add_blabla_load_arg(builder);
             builder.call_01("blabla_load_arg", MINF_MR);
@@ -1413,8 +1462,8 @@ mod tests {
     #[test]
     fn test_blabla_load_instr_args() {
         let machine = gen_machine(|builder| {
-            add_blabla_to_pack1(builder);
-            add_blabla_back_to_stack_top(builder);
+            add_blabla_to_pack1(builder, 0);
+            add_blabla_back_to_stack_top(builder, 0);
             add_blabla_swap_pack(builder);
             add_blabla_load_arg(builder);
             blabla_load_instr_args(builder);
@@ -1548,6 +1597,73 @@ mod tests {
                     tb_pos,
                     bits_bits,
                     opcode
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_blabla_copy_back_pc() {
+        let machine = gen_machine(|builder| {
+            add_blabla_to_pack1(builder, 0);
+            add_blabla_back_to_stack_top(builder, 0);
+            add_blabla_back_to_stack_top(builder, 1);
+            blabla_copy_back_pc(builder);
+            builder.i(MINF_STOP);
+        });
+        for tb_pos in [0usize, 5, 15] {
+            for (bits_bits, pc) in [
+                (3, 0x23u128),
+                (3, 0x1da),
+                (4, 0x55e8),
+                (4, 0x67e8),
+                (4, 0x167e8),
+                (5, 0x9a939103),
+                (5, 0x1d0a8940),
+                (6, 0x9d0da04bca021d),
+            ] {
+                let wlen = 1 << bits_bits;
+                let mut machine = machine.clone();
+                machine.temp_buffer_pos = u64::try_from(tb_pos).unwrap();
+                machine.temp_buffer =
+                    blabla_tb_data(tb_pos, bits_bits, 0, 834491, 18011, 845810, 90381, 0);
+                machine.mem_address = vec32_from_u128(pc << 2, wlen + 2);
+                machine.execute();
+                assert_eq!(
+                    0, machine.mem_address_pos,
+                    "{} {} {}",
+                    tb_pos, bits_bits, pc
+                );
+                assert_eq!(
+                    u64::try_from(tb_pos).unwrap(),
+                    machine.temp_buffer_pos,
+                    "{} {} {}",
+                    tb_pos,
+                    bits_bits,
+                    pc
+                );
+                let fixed_pc = if wlen < 128 {
+                    // clear bit after pc
+                    pc & !(1 << wlen)
+                } else {
+                    pc
+                };
+                assert_eq!(
+                    DataEq(&vec32_from_u128(fixed_pc << 2, wlen + 2)),
+                    DataEq(&machine.mem_address),
+                    "{} {} {}",
+                    tb_pos,
+                    bits_bits,
+                    pc
+                );
+                let exp_tb = blabla_tb_data(tb_pos, bits_bits, 0, 834491, 18011, pc, 90381, 0);
+                assert_eq!(
+                    DataEq(&exp_tb),
+                    DataEq(&machine.temp_buffer),
+                    "{} {} {}",
+                    tb_pos,
+                    bits_bits,
+                    pc
                 );
             }
         }
