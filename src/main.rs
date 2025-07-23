@@ -962,14 +962,17 @@ pub fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
     //
     loc.l("two_args_back");
     skip_pack_backward(&mut loc.b, true, 2, true, false);
+    loc.l("two_args_back2");
     loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
     loc.i((MINF_MR, loc.t("two_args")));
     loc.l("one_arg_back");
     skip_pack_backward(&mut loc.b, true, 2, true, false);
+    loc.l("one_arg_back2");
     loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
     loc.i((MINF_MR, loc.t("one_arg")));
     loc.l("zero_args_back");
     skip_pack_backward(&mut loc.b, true, 2, true, false);
+    loc.l("zero_args_back2");
     loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
     loc.i((MINF_MR, loc.t("zero_args")));
     //
@@ -1308,6 +1311,13 @@ mod tests {
         }
     }
 
+    fn decode_arg(arg_data: u128) -> (u32, u128) {
+        let nibble_count = (u128::BITS - arg_data.leading_zeros()) >> 2;
+        let arg_value =
+            (0..nibble_count).fold(0u128, |a, i| a | (((arg_data >> (4 * i)) & 7) << (3 * i)));
+        (nibble_count, arg_value)
+    }
+
     #[test]
     fn test_blabla_load_arg() {
         let (machine, labels) = gen_machine_with_labels(|builder| {
@@ -1340,9 +1350,7 @@ mod tests {
                     0xc0123456701234567,
                 ] {
                     let wlen = 1 << bits_bits;
-                    let nibble_count = (u128::BITS - arg_data.leading_zeros()) >> 2;
-                    let arg_value = (0..nibble_count)
-                        .fold(0u128, |a, i| a | (((arg_data >> (4 * i)) & 7) << (3 * i)));
+                    let (nibble_count, arg_value) = decode_arg(arg_data);
                     // println!("Nibble count: {}: {:016o}", nibble_count, arg_value);
                     let mut machine = machine.clone();
                     let ma_start = 0xd620;
@@ -1398,6 +1406,79 @@ mod tests {
                         );
                     }
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn test_blabla_load_instr_args() {
+        let (machine, labels) = gen_machine_with_labels(|builder| {
+            add_blabla_to_pack1(builder);
+            add_blabla_back_to_stack_top(builder);
+            add_blabla_swap_pack(builder);
+            add_blabla_load_arg(builder);
+            blabla_load_instr_args(builder);
+            builder.i(MINF_STOP);
+        });
+        for tb_pos in [0usize, 5, 15] {
+            for (bits_bits, opcode, arg0, arg1) in [
+                (5usize, 0u8, Some(0xcu128), Some(0xd3u128)),
+                (5usize, 1u8, Some(0xa456), Some(0xd32)),
+                (5usize, 2u8, Some(0xb156), Some(0xd63025)),
+                (5usize, 3u8, Some(0xe1602), Some(0xd65521)),
+                (5usize, 4u8, Some(0xf427), Some(0x95423)),
+                (5usize, 5u8, Some(0x8546), Some(0xe113)),
+                (5usize, 6u8, Some(0x8546), None),
+                (5usize, 7u8, Some(0xa5750), None),
+                (5usize, 8u8, Some(0xa3751), None),
+                (5usize, 9u8, Some(0xc2751), None),
+                (5usize, 10u8, Some(0xe431), None),
+                (5usize, 11u8, Some(0xd014), None),
+                (5usize, 12u8, Some(0xd326), None),
+                (5usize, 13u8, Some(0xc667), None),
+                (5usize, 14u8, Some(0xd320), None),
+                (5usize, 16u8, Some(0xa0521), None),
+                (5usize, 17u8, Some(0xb026), None),
+                (5usize, 18u8, None, None),
+                (5usize, 19u8, None, None),
+            ] {
+                let wlen = 1 << bits_bits;
+                // let nibble_count = (u128::BITS - arg0.leading_zeros()) >> 2;
+                // let arg0_value = (0..nibble_count)
+                //     .fold(0u128, |a, i| a | (((arg0 >> (4 * i)) & 7) << (3 * i)));
+                let arg0dec = arg0.map(|x| decode_arg(x));
+                let arg1dec = arg1.map(|x| decode_arg(x));
+                let mut machine = machine.clone();
+                let (code, code_len) = {
+                    let code = 0u128;
+                    let code_len = 0;
+                    let (code, code_len) = if let Some((nibble_count, _)) = arg0dec {
+                        (
+                            code | (arg0.unwrap() << code_len),
+                            code_len + 4 * nibble_count,
+                        )
+                    } else {
+                        (code, code_len)
+                    };
+                    let (code, code_len) = if let Some((nibble_count, _)) = arg1dec {
+                        (
+                            code | (arg1.unwrap() << code_len),
+                            code_len + 4 * nibble_count,
+                        )
+                    } else {
+                        (code, code_len)
+                    };
+                    (code, usize::try_from(code_len).unwrap())
+                };
+                let ma_start = 0xd620;
+                println!("Code: {:016x}, CodeLen: {}", code, code_len);
+                machine.mem_address = vec![ma_start];
+                machine.write_memory(vec![0xd620], &vec32_from_u128(code, code_len));
+                machine.temp_buffer =
+                    blabla_tb_data(tb_pos, bits_bits, 0, 1133482, 84892, 3834911, 945811, opcode);
+                machine.temp_buffer_pos =
+                    u64::try_from(tb_pos + INT_STACK_LEN + bits_bits + 1 + 3 + 6 * wlen + 5)
+                        .unwrap();
             }
         }
     }
