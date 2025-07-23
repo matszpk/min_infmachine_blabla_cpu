@@ -959,15 +959,16 @@ pub fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_TBB, loc.t("zero_args_back")));
     //
     loc.l("two_args_back");
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
     skip_pack_backward(&mut loc.b, true, 2, true, false);
+    loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
     loc.i((MINF_MR, loc.t("two_args")));
     loc.l("one_arg_back");
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
     skip_pack_backward(&mut loc.b, true, 2, true, false);
+    loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
     loc.i((MINF_MR, loc.t("one_arg")));
     loc.l("zero_args_back");
     skip_pack_backward(&mut loc.b, true, 2, true, false);
+    loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
     loc.i((MINF_MR, loc.t("zero_args")));
     //
     loc.l("two_args");
