@@ -681,12 +681,12 @@ pub fn load_no_pack(
 // If sign=1 then offset is negative: -value-1.
 //
 // version 3:
-// 0: ADC [imm1],[imm0]
-// 1: AND [imm1],[imm0]
-// 2: XOR [imm1],[imm0]
-// 3: LD [[imm1]],[[imm0]]
-// 4: MOV [imm1],imm0
-// 5: MOV [imm1],[imm0]
+// 0: LD [[imm1]],[[imm0]]
+// 1: ADC [imm1],[imm0]
+// 2: AND [imm1],[imm0]
+// 3: XOR [imm1],[imm0]
+// 4: MOV [imm1],[imm0]
+// 5: MOV [imm1],imm0
 // 6: ROR [imm]
 // 7: PUSH [imm]; load stack position (current address) to [imm]
 // 8: JUMP [imm]
@@ -1117,6 +1117,13 @@ pub fn add_blabla_load_indirect(builder: &mut MIStdSVHBuilder) {
     });
 }
 
+pub fn blabla_load_instr_indirects(builder: &mut MIStdSVHBuilder) {
+    let mut loc = LocalLabels::new(builder, "blabla_load_instr_indirects");
+    loc.l("start");
+    // at after opcode
+    loc.l("end");
+}
+
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     add_blabla_to_pack1(builder, 0);
     add_blabla_back_to_stack_top(builder, 0);
@@ -1141,6 +1148,13 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     assert!(
         builder
             .routine_handler("blabla_back_to_stack_top")
+            .borrow()
+            .label_count()
+            <= 4
+    );
+    assert!(
+        builder
+            .routine_handler("blabla_back_to_stack_top1")
             .borrow()
             .label_count()
             <= 4
