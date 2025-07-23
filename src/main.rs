@@ -948,6 +948,8 @@ pub fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
         loc.t("one_arg_bit_back"),
         loc.t("zero_args_bit_back"),
     ));
+    loc.l("opc_18_1f");
+    loc.i(MINF_TBB);
     loc.l("opc_14_17");
     loc.i((MINF_TBB, loc.t("zero_args_bit_back")));
     //
@@ -989,14 +991,7 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     builder.l("main_loop");
     blabla_pc_to_ma(builder);
     blabla_load_opcode(builder);
-    // DEBUG
-    for _ in 0..5 {
-        builder.i(MINF_TBB);
-    }
-    skip_pack_backward(builder, true, 2, false, false);
-    builder.call_01("blabla_back_to_stack_top", MINF_MR);
-    builder.call_01("blabla_load_arg", MINF_MR);
-    // DEBUG
+    blabla_load_instr_args(builder);
     builder.i(MINF_STOP);
     assert!(
         builder
