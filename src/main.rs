@@ -1017,7 +1017,6 @@ pub fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
 pub fn blabla_copy_back_ma_to_pc(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_copy_back_ma_to_pc");
     loc.l("start");
-    loc.i(MINF_TBRW1); // set stack top
     loc.b.call_01("blabla_to_pack1", MINF_MR);
     skip_pack_forward(&mut loc.b, true, 2, false, false);
     loc.i(MINF_MARF);
