@@ -630,9 +630,8 @@ pub fn to_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) 
 // 15: LDSP/PUSH/RET/STOP opcode2:
 //     opcode2=0: LDSP [imm]
 //     opcode2=1: WLEN [imm] # store word length to [imm]
-//     opcode2=2: LDSP
-//     opcode2=3: RET
-//     opcode2=4: STOP
+//     opcode2=2: RET
+//     opcode2=3: STOP
 //
 // Default stack position: (1<<N)-1. Stack move backward.
 //
@@ -914,7 +913,70 @@ pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
 pub fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_load_instr_args");
     loc.l("start");
-    // at end of opcode
+    // at after opcode
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBB, loc.t("opc_0_f"), loc.t("opc_10_1f")));
+    loc.l("opc_0_f");
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBB, loc.t("opc_0_7"), loc.t("opc_8_f")));
+    loc.l("opc_0_7");
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBB, loc.t("opc_0_3"), loc.t("opc_4_7")));
+    loc.l("opc_0_3");
+    loc.i((MINF_TBB, loc.t("two_args_bit_back")));
+    loc.l("opc_4_7");
+    loc.i(MINF_TBR);
+    loc.i((
+        MINF_TBB,
+        loc.t("two_args_bit_back"),
+        loc.t("one_arg_bit_back"),
+    ));
+    loc.l("opc_8_f");
+    loc.i(MINF_TBB);
+    loc.i((MINF_TBB, loc.t("one_arg_bit_back")));
+    loc.l("opc_10_1f");
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBB, loc.t("opc_10_17"), loc.t("opc_18_1f")));
+    loc.l("opc_10_17");
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBB, loc.t("opc_10_13"), loc.t("opc_14_17")));
+    loc.l("opc_10_13");
+    loc.i(MINF_TBR);
+    loc.i((
+        MINF_TBB,
+        loc.t("one_arg_bit_back"),
+        loc.t("zero_args_bit_back"),
+    ));
+    loc.l("opc_14_17");
+    loc.i((MINF_TBB, loc.t("zero_args_bit_back")));
+    //
+    loc.l("two_args_bit_back");
+    loc.i((MINF_TBB, loc.t("two_args_back")));
+    loc.l("one_arg_bit_back");
+    loc.i((MINF_TBB, loc.t("one_arg_back")));
+    loc.l("zero_args_bit_back");
+    loc.i((MINF_TBB, loc.t("zero_args_back")));
+    //
+    loc.l("two_args_back");
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, false);
+    loc.i((MINF_MR, loc.t("two_args")));
+    loc.l("one_arg_back");
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, false);
+    loc.i((MINF_MR, loc.t("one_arg")));
+    loc.l("zero_args_back");
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, false);
+    loc.i((MINF_MR, loc.t("zero_args")));
+    //
+    loc.l("two_args");
+    loc.b.call_01("blabla_load_arg", MINF_MR);
+    loc.l("one_arg");
+    loc.b.call_01("blabla_load_arg", MINF_MR);
+    loc.l("zero_args");
+    // at end of R0,R1 pack
     loc.l("end");
 }
 
