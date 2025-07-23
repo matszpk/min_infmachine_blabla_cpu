@@ -1126,6 +1126,15 @@ pub fn blabla_load_instr_indirects(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBR);
     loc.i((MINF_TBB, loc.t("opc_0_f"), loc.t("opc_10_1f")));
     // at after opcode
+    //
+    loc.l("two_args_twice");
+    loc.b.call_01("blabla_load_indirect", MINF_MR);
+    loc.b.call_01("blabla_load_indirect", MINF_MR);
+    loc.l("two_args");
+    loc.b.call_01("blabla_load_indirect", MINF_MR);
+    loc.l("one_arg");
+    loc.b.call_01("blabla_load_indirect", MINF_MR);
+    loc.l("zero_args");
     loc.l("end");
 }
 
