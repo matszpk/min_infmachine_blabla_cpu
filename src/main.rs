@@ -1014,8 +1014,8 @@ pub fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
     loc.l("end");
 }
 
-pub fn blabla_copy_back_pc(builder: &mut MIStdSVHBuilder) {
-    let mut loc = LocalLabels::new(builder, "blabla_copy_back_pc");
+pub fn blabla_copy_back_ma_to_pc(builder: &mut MIStdSVHBuilder) {
+    let mut loc = LocalLabels::new(builder, "blabla_copy_back_ma_to_pc");
     loc.l("start");
     loc.i(MINF_TBRW1); // set stack top
     loc.b.call_01("blabla_to_pack1", MINF_MR);
@@ -1028,14 +1028,12 @@ pub fn blabla_copy_back_pc(builder: &mut MIStdSVHBuilder) {
     loc.l("clear_after");
     loc.i(MINF_MARW0); // clear bit after memaddr
     to_start(&mut loc.b, false);
-    loc.b.call_01("blabla_back_to_stack_top1", MINF_MR);
     loc.l("end");
 }
 
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     add_blabla_to_pack1(builder, 0);
     add_blabla_back_to_stack_top(builder, 0);
-    add_blabla_back_to_stack_top(builder, 1);
     add_blabla_swap_pack(builder);
     add_blabla_load_arg(builder);
     blabla_init(builder);
@@ -1043,7 +1041,7 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     blabla_pc_to_ma(builder);
     blabla_load_opcode(builder);
     blabla_load_instr_args(builder);
-    blabla_copy_back_pc(builder);
+    blabla_copy_back_ma_to_pc(builder);
     builder.i(MINF_STOP);
     assert!(
         builder
@@ -1603,12 +1601,12 @@ mod tests {
     }
 
     #[test]
-    fn test_blabla_copy_back_pc() {
+    fn test_blabla_copy_back_ma_to_pc() {
         let machine = gen_machine(|builder| {
             add_blabla_to_pack1(builder, 0);
             add_blabla_back_to_stack_top(builder, 0);
             add_blabla_back_to_stack_top(builder, 1);
-            blabla_copy_back_pc(builder);
+            blabla_copy_back_ma_to_pc(builder);
             builder.i(MINF_STOP);
         });
         for tb_pos in [0usize, 5, 15] {
@@ -1635,7 +1633,7 @@ mod tests {
                     tb_pos, bits_bits, pc
                 );
                 assert_eq!(
-                    u64::try_from(tb_pos).unwrap(),
+                    u64::try_from(tb_pos + INT_STACK_LEN + bits_bits + 1 + 3 + 3 * wlen).unwrap(),
                     machine.temp_buffer_pos,
                     "{} {} {}",
                     tb_pos,
