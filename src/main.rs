@@ -967,7 +967,6 @@ pub fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
     skip_pack_backward(&mut loc.b, true, 2, true, false);
     loc.i((MINF_MR, loc.t("one_arg")));
     loc.l("zero_args_back");
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
     skip_pack_backward(&mut loc.b, true, 2, true, false);
     loc.i((MINF_MR, loc.t("zero_args")));
     //
