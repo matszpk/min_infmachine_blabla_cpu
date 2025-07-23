@@ -1604,8 +1604,6 @@ mod tests {
     fn test_blabla_copy_back_ma_to_pc() {
         let machine = gen_machine(|builder| {
             add_blabla_to_pack1(builder, 0);
-            add_blabla_back_to_stack_top(builder, 0);
-            add_blabla_back_to_stack_top(builder, 1);
             blabla_copy_back_ma_to_pc(builder);
             builder.i(MINF_STOP);
         });
