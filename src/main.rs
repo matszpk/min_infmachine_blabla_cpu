@@ -615,7 +615,7 @@ pub fn to_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) 
 // 0: ADC [imm1],[imm0]
 // 1: AND [imm1],[imm0]
 // 2: XOR [imm1],[imm0]
-// 3: LD [imm1],[[imm0]]
+// 3: LD [[imm1]],[[imm0]]
 // 4: MOV [imm1],imm0
 // 5: MOV [imm1],[imm0]
 // 6: ROR [imm]
