@@ -1014,8 +1014,8 @@ pub fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
     loc.l("end");
 }
 
-pub fn blabla_copy_back_ma_to_pc(builder: &mut MIStdSVHBuilder) {
-    let mut loc = LocalLabels::new(builder, "blabla_copy_back_ma_to_pc");
+pub fn blabla_ma_to_pc(builder: &mut MIStdSVHBuilder) {
+    let mut loc = LocalLabels::new(builder, "blabla_ma_to_pc");
     loc.l("start");
     loc.b.call_01("blabla_to_pack1", MINF_MR);
     skip_pack_forward(&mut loc.b, true, 2, false, false);
@@ -1030,17 +1030,44 @@ pub fn blabla_copy_back_ma_to_pc(builder: &mut MIStdSVHBuilder) {
     loc.l("end");
 }
 
+pub fn add_blabla_load_indirect(builder: &mut MIStdSVHBuilder) {
+    builder.add_routine_local("blabla_load_indirect", true, |mut loc, ret| {
+        loc.l("start");
+        // set new stack top
+        loc.i(MINF_TBRW1);
+        loc.i(MINF_TBRF);
+        // skip internal stack
+        loc.i(MINF_TBRF); // skip 1
+        forward_to_one(&mut loc.b, true);
+        loc.i(MINF_TBRF);
+        // move mem_address by (bits_bits)
+        loc.l("mamloop");
+        loc.i(MINF_TBRF);
+        loc.i((MINF_MARF, loc.t("mamloop"), 1isize));
+        loc.l("mamloopend");
+        //
+        //
+        loc.b.call_01("blabla_back_to_stack_top1", MINF_MR);
+        // reset stack top
+        // IMPORTANT: Set if needed (for example if needed to back to stack top).
+        loc.i((MINF_TBRW0, ret));
+        loc.l("end");
+    });
+}
+
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     add_blabla_to_pack1(builder, 0);
     add_blabla_back_to_stack_top(builder, 0);
+    add_blabla_back_to_stack_top(builder, 1);
     add_blabla_swap_pack(builder);
     add_blabla_load_arg(builder);
+    add_blabla_load_indirect(builder);
     blabla_init(builder);
     builder.l("main_loop");
     blabla_pc_to_ma(builder);
     blabla_load_opcode(builder);
     blabla_load_instr_args(builder);
-    blabla_copy_back_ma_to_pc(builder);
+    blabla_ma_to_pc(builder);
     builder.i(MINF_STOP);
     assert!(
         builder
@@ -1600,10 +1627,10 @@ mod tests {
     }
 
     #[test]
-    fn test_blabla_copy_back_ma_to_pc() {
+    fn test_blabla_ma_to_pc() {
         let machine = gen_machine(|builder| {
             add_blabla_to_pack1(builder, 0);
-            blabla_copy_back_ma_to_pc(builder);
+            blabla_ma_to_pc(builder);
             builder.i(MINF_STOP);
         });
         for tb_pos in [0usize, 5, 15] {
