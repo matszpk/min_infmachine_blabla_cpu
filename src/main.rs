@@ -1474,11 +1474,62 @@ mod tests {
                 println!("Code: {:016x}, CodeLen: {}", code, code_len);
                 machine.mem_address = vec![ma_start];
                 machine.write_memory(vec![0xd620], &vec32_from_u128(code, code_len));
-                machine.temp_buffer =
-                    blabla_tb_data(tb_pos, bits_bits, 0, 1133482, 84892, 3834911, 945811, opcode);
+                machine.temp_buffer = blabla_tb_data(
+                    tb_pos, bits_bits, 0, 1133482, 84892, 3834911, 945811, opcode,
+                );
                 machine.temp_buffer_pos =
                     u64::try_from(tb_pos + INT_STACK_LEN + bits_bits + 1 + 3 + 6 * wlen + 5)
                         .unwrap();
+                machine.execute();
+                let code_len = u32::try_from(code_len).unwrap();
+                assert_eq!(
+                    0, machine.mem_address_pos,
+                    "{} {} {}",
+                    tb_pos, bits_bits, opcode
+                );
+                assert_eq!(
+                    DataEq(&vec![0xd620u32 + code_len]),
+                    DataEq(&machine.mem_address),
+                    "{} {} {}",
+                    tb_pos,
+                    bits_bits,
+                    opcode
+                );
+                assert_eq!(
+                    u64::try_from(tb_pos).unwrap(),
+                    machine.temp_buffer_pos,
+                    "{} {} {}",
+                    tb_pos,
+                    bits_bits,
+                    opcode
+                );
+                let mut exp_tb = if let Some((_, arg0_value)) = arg0dec {
+                    if let Some((_, arg1_value)) = arg1dec {
+                        blabla_tb_data(
+                            tb_pos, bits_bits, 0, arg0_value, arg1_value, 3834911, 945811, opcode,
+                        )
+                    } else {
+                        blabla_tb_data(
+                            tb_pos, bits_bits, 0, 84892, arg0_value, 3834911, 945811, opcode,
+                        )
+                    }
+                } else {
+                    assert!(!arg0dec.is_some(), "{} {} {}", tb_pos, bits_bits, opcode);
+                    blabla_tb_data(
+                        tb_pos, bits_bits, 0, 1133482, 84892, 3834911, 945811, opcode,
+                    )
+                };
+                if arg0dec.is_some() || arg1dec.is_some() {
+                    exp_tb[0] &= !(1 << tb_pos); // clear bit at start of stack
+                }
+                assert_eq!(
+                    DataEq(&exp_tb),
+                    DataEq(&machine.temp_buffer),
+                    "{} {} {}",
+                    tb_pos,
+                    bits_bits,
+                    opcode
+                );
             }
         }
     }
