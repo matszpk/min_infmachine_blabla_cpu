@@ -1412,7 +1412,7 @@ mod tests {
 
     #[test]
     fn test_blabla_load_instr_args() {
-        let (machine, labels) = gen_machine_with_labels(|builder| {
+        let machine = gen_machine(|builder| {
             add_blabla_to_pack1(builder);
             add_blabla_back_to_stack_top(builder);
             add_blabla_swap_pack(builder);
@@ -1423,24 +1423,43 @@ mod tests {
         for tb_pos in [0usize, 5, 15] {
             for (bits_bits, opcode, arg0, arg1) in [
                 (5usize, 0u8, Some(0xcu128), Some(0xd3u128)),
-                (5usize, 1u8, Some(0xa456), Some(0xd32)),
-                (5usize, 2u8, Some(0xb156), Some(0xd63025)),
-                (5usize, 3u8, Some(0xe1602), Some(0xd65521)),
-                (5usize, 4u8, Some(0xf427), Some(0x95423)),
-                (5usize, 5u8, Some(0x8546), Some(0xe113)),
-                (5usize, 6u8, Some(0x8546), None),
-                (5usize, 7u8, Some(0xa5750), None),
-                (5usize, 8u8, Some(0xa3751), None),
-                (5usize, 9u8, Some(0xc2751), None),
-                (5usize, 10u8, Some(0xe431), None),
-                (5usize, 11u8, Some(0xd014), None),
-                (5usize, 12u8, Some(0xd326), None),
-                (5usize, 13u8, Some(0xc667), None),
-                (5usize, 14u8, Some(0xd320), None),
-                (5usize, 16u8, Some(0xa0521), None),
-                (5usize, 17u8, Some(0xb026), None),
-                (5usize, 18u8, None, None),
-                (5usize, 19u8, None, None),
+                (5, 1u8, Some(0xa456), Some(0xd32)),
+                (5, 2u8, Some(0xb156), Some(0xd63025)),
+                (5, 3u8, Some(0xe1602), Some(0xd65521)),
+                (5, 4u8, Some(0xf427), Some(0x95423)),
+                (5, 5u8, Some(0x8546), Some(0xe113)),
+                (5, 6u8, Some(0x8546), None),
+                (5, 7u8, Some(0xa5750), None),
+                (5, 8u8, Some(0xa3751), None),
+                (5, 9u8, Some(0xc2751), None),
+                (5, 10u8, Some(0xe431), None),
+                (5, 11u8, Some(0xd014), None),
+                (5, 12u8, Some(0xd326), None),
+                (5, 13u8, Some(0xc667), None),
+                (5, 14u8, Some(0xd320), None),
+                (5, 16u8, Some(0xa0521), None),
+                (5, 17u8, Some(0xb026), None),
+                (5, 18u8, None, None),
+                (5, 19u8, None, None),
+                (4, 0u8, Some(0xcu128), Some(0xd3u128)),
+                (4, 1u8, Some(0xa456), Some(0xd32)),
+                (4, 2u8, Some(0xb156), Some(0xd325)),
+                (4, 3u8, Some(0xe1602), Some(0xd621)),
+                (4, 4u8, Some(0xf427), Some(0x9523)),
+                (4, 5u8, Some(0x8546), Some(0xe113)),
+                (4, 6u8, Some(0x8546), None),
+                (4, 7u8, Some(0xa5750), None),
+                (4, 8u8, Some(0xa3751), None),
+                (4, 9u8, Some(0xc2751), None),
+                (4, 10u8, Some(0xe431), None),
+                (4, 11u8, Some(0xd014), None),
+                (4, 12u8, Some(0xd326), None),
+                (4, 13u8, Some(0xc667), None),
+                (4, 14u8, Some(0xd320), None),
+                (4, 16u8, Some(0xa0521), None),
+                (4, 17u8, Some(0xb026), None),
+                (4, 18u8, None, None),
+                (4, 19u8, None, None),
             ] {
                 let wlen = 1 << bits_bits;
                 // let nibble_count = (u128::BITS - arg0.leading_zeros()) >> 2;
