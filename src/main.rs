@@ -1107,7 +1107,9 @@ pub fn add_blabla_load_indirect(builder: &mut MIStdSVHBuilder) {
         skip_pack_backward(&mut loc.b, true, 2, false, false);
         // load value from memory
         loc.l("l3");
-        load_no_pack(&mut loc.b, false, false, 2, 1);
+        // to swap
+        loc.b.call_01("blabla_swap_pack", MINF_MR);
+        load_no_pack(&mut loc.b, false, false, 2, 0);
         //
         loc.b.call_01("blabla_back_to_stack_top1", MINF_MR);
         // reset stack top
@@ -1120,6 +1122,9 @@ pub fn add_blabla_load_indirect(builder: &mut MIStdSVHBuilder) {
 pub fn blabla_load_instr_indirects(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_load_instr_indirects");
     loc.l("start");
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBB, loc.t("opc_0_f"), loc.t("opc_10_1f")));
     // at after opcode
     loc.l("end");
 }
@@ -1885,6 +1890,7 @@ mod tests {
             add_blabla_to_pack1(builder, 0);
             add_blabla_back_to_stack_top(builder, 0);
             add_blabla_back_to_stack_top(builder, 1);
+            add_blabla_swap_pack(builder);
             add_blabla_load_indirect(builder);
             builder.call_01("blabla_load_indirect", MINF_MR);
             builder.i(MINF_STOP);
@@ -1935,7 +1941,7 @@ mod tests {
                     value
                 );
                 let mut exp_tb =
-                    blabla_tb_data(tb_pos, bits_bits, 0, 834491, value, 845810, 90381, 0);
+                    blabla_tb_data(tb_pos, bits_bits, 0, value, 834491, 845810, 90381, 0);
                 exp_tb[0] &= !(1 << tb_pos); // clear bit at start of stack
                 assert_eq!(
                     DataEq(&exp_tb),
