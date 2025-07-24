@@ -1119,20 +1119,13 @@ pub fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_TBB, loc.t("zero_args_bit_back")));
     //
     loc.l("two_args_bit_back");
-    loc.i((MINF_TBB, loc.t("two_args_back")));
-    loc.l("one_arg_bit_back");
-    loc.i((MINF_TBB, loc.t("one_arg_back")));
-    loc.l("zero_args_bit_back");
-    loc.i((MINF_TBB, loc.t("zero_args_back")));
-    //
-    loc.l("two_args_back");
-    loc.b.call_01("blabla_back_to_stack_top_p2", MINF_MR);
+    loc.b.call_01("blabla_back_to_stack_top_p2", MINF_TBB);
     loc.i((MINF_MR, loc.t("two_args")));
-    loc.l("one_arg_back");
-    loc.b.call_01("blabla_back_to_stack_top_p2", MINF_MR);
+    loc.l("one_arg_bit_back");
+    loc.b.call_01("blabla_back_to_stack_top_p2", MINF_TBB);
     loc.i((MINF_MR, loc.t("one_arg")));
-    loc.l("zero_args_back");
-    loc.b.call_01("blabla_back_to_stack_top_p2", MINF_MR);
+    loc.l("zero_args_bit_back");
+    loc.b.call_01("blabla_back_to_stack_top_p2", MINF_TBB);
     loc.i((MINF_MR, loc.t("zero_args")));
     //
     loc.l("two_args");
@@ -1214,35 +1207,28 @@ pub fn blabla_load_instr_indirects(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_TBB, loc.t("opc_0_3"), loc.t("opc_4_7")));
     loc.l("opc_0_3");
     loc.i(MINF_TBR);
-    loc.i((MINF_TBB, loc.t("opc_0_1"), loc.t("opc_2_3")));
+    loc.i((MINF_TBB, loc.t("opc_0_1"), loc.t("two_args_back")));
     loc.l("opc_0_1");
     loc.i(MINF_TBR);
     loc.i((
         MINF_TBB,
+        MINF_MR,
         loc.t("two_args_twice_back"),
         loc.t("two_args_back"),
     ));
-    loc.l("opc_2_3");
-    loc.i((MINF_TBB, loc.t("two_args_back")));
     loc.l("opc_4_7");
     loc.i(MINF_TBR);
-    loc.i((MINF_TBB, loc.t("opc_4_5"), loc.t("opc_6_7")));
-    loc.l("opc_4_5");
-    loc.i((MINF_TBB, loc.t("two_args_back")));
+    loc.i((MINF_TBB, loc.t("two_args_back"), loc.t("opc_6_7")));
     loc.l("opc_6_7");
     loc.i(MINF_TBR);
-    loc.i((MINF_TBB, loc.t("two_args_back"), loc.t("one_arg_back")));
+    loc.i((MINF_MR, loc.t("two_args_back"), loc.t("one_arg_back")));
     loc.l("opc_8_f");
     loc.i(MINF_TBR);
     loc.i((MINF_TBB, loc.t("opc_8_b"), loc.t("opc_c_f")));
     loc.l("opc_8_b");
     loc.i(MINF_TBR);
-    loc.i((MINF_TBB, 1isize, loc.t("opc_a_b")));
-    loc.i((MINF_TBB, loc.t("one_arg_back")));
-    loc.l("opc_a_b");
-    loc.i((MINF_TBB, loc.t("zero_args_back")));
+    loc.i((MINF_TBB, loc.t("one_arg_back"), loc.t("zero_args_back")));
     loc.l("opc_c_f");
-    loc.i(MINF_TBB);
     loc.i((MINF_TBB, loc.t("zero_args_back")));
     loc.l("opc_10_1f");
     loc.i(MINF_TBB);
@@ -1251,27 +1237,24 @@ pub fn blabla_load_instr_indirects(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_TBB, loc.t("opc_10_13"), loc.t("opc_14_17")));
     loc.l("opc_10_13");
     loc.i(MINF_TBR);
-    loc.i((MINF_TBB, loc.t("opc_10_11"), loc.t("opc_12_13")));
-    loc.l("opc_10_11");
-    loc.i((MINF_TBB, loc.t("one_arg_back")));
+    loc.i((MINF_TBB, loc.t("one_arg_back"), loc.t("opc_12_13")));
     loc.l("opc_12_13");
     loc.i(MINF_TBR);
-    loc.i((MINF_TBB, loc.t("one_arg_back"), loc.t("zero_args_back")));
+    loc.i((MINF_MR, loc.t("one_arg_back"), loc.t("zero_args_back")));
     loc.l("opc_14_17");
-    loc.i(MINF_TBB);
     loc.i((MINF_TBB, loc.t("zero_args_back")));
     // at after opcode
     loc.l("two_args_twice_back");
     loc.b.call_01("blabla_back_to_stack_top_p2_1", MINF_MR);
     loc.i((MINF_MR, loc.t("two_args_twice")));
     loc.l("two_args_back");
-    loc.b.call_01("blabla_back_to_stack_top_p2_1", MINF_MR);
+    loc.b.call_01("blabla_back_to_stack_top_p2_1", MINF_TBB);
     loc.i((MINF_MR, loc.t("two_args")));
     loc.l("one_arg_back");
-    loc.b.call_01("blabla_back_to_stack_top_p2_1", MINF_MR);
+    loc.b.call_01("blabla_back_to_stack_top_p2_1", MINF_TBB);
     loc.i((MINF_MR, loc.t("one_arg")));
     loc.l("zero_args_back");
-    loc.b.call_01("blabla_back_to_stack_top_p2_1", MINF_MR);
+    loc.b.call_01("blabla_back_to_stack_top_p2_1", MINF_TBB);
     loc.i((MINF_MR, loc.t("zero_args")));
     //
     loc.l("two_args_twice");
