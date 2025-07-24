@@ -1078,8 +1078,7 @@ pub fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
     loc.l("one_arg");
     loc.b.call_01("blabla_load_arg", MINF_MR);
     loc.l("zero_args");
-    loc.i(MINF_TBRW1);
-    // at end of R0,R1 pack
+    loc.i(MINF_TBRW1); // set stack top
     loc.l("end");
 }
 
@@ -1226,6 +1225,7 @@ pub fn blabla_load_instr_indirects(builder: &mut MIStdSVHBuilder) {
     loc.l("one_arg");
     loc.b.call_01("blabla_load_indirect", MINF_MR);
     loc.l("zero_args");
+    loc.i(MINF_TBRW1); // set stack top
     loc.l("end");
 }
 
