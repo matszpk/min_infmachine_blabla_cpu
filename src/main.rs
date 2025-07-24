@@ -1234,6 +1234,12 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
         builder.i(MINF_TBRF);
     }
     blabla_load_instr_indirects(builder);
+    builder.call_01("blabla_to_pack1", MINF_MR);
+    skip_pack_forward(builder, true, 2, false, false);
+    skip_pack_forward(builder, true, 2, false, false);
+    for _ in 0..5 {
+        builder.i(MINF_TBRF);
+    }
     builder.i(MINF_STOP);
     assert!(
         builder
