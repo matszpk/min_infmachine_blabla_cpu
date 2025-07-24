@@ -941,7 +941,7 @@ pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
     // at last bit
     loc.i(MINF_TBR);
     // finish if not extended opcode
-    loc.i((MINF_TBRF, MINF_TBRW1, loc.t("endload"), 1isize));
+    loc.i((MINF_MR, MINF_TBRW1, loc.t("endload"), 1isize));
     loc.i(MINF_TBB);
     loc.i(MINF_TBRW0);
     loc.i(MINF_TBB);
@@ -956,7 +956,7 @@ pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
     inc_mem_address(&mut loc.b);
     loc.i(MINF_TBRF);
     loc.i(MINF_TBR);
-    loc.i((MINF_MR, MINF_TBRF, loc.t("loop1"), 1isize));
+    loc.i((MINF_MR, loc.t("loop1"), 1isize));
     loc.l("endload");
 }
 
@@ -1017,7 +1017,7 @@ pub fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_load_instr_args");
     loc.l("start");
     // at after opcode
-    loc.i(MINF_TBB);
+    // loc.i(MINF_TBB);
     loc.i(MINF_TBR);
     loc.i((MINF_TBB, loc.t("opc_0_f"), loc.t("opc_10_1f")));
     loc.l("opc_0_f");
@@ -1137,7 +1137,7 @@ pub fn add_blabla_load_indirect(builder: &mut MIStdSVHBuilder) {
 pub fn blabla_load_instr_indirects(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_load_instr_indirects");
     loc.l("start");
-    loc.i(MINF_TBB);
+    // loc.i(MINF_TBB);
     loc.i(MINF_TBR);
     loc.i((MINF_TBB, loc.t("opc_0_f"), loc.t("opc_10_1f")));
     loc.l("opc_0_f");
@@ -1230,14 +1230,14 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     blabla_load_instr_args(builder);
     blabla_ma_to_pc(builder);
     skip_pack_forward(builder, true, 2, false, false);
-    for _ in 0..5 {
+    for _ in 0..4 {
         builder.i(MINF_TBRF);
     }
     blabla_load_instr_indirects(builder);
     builder.call_01("blabla_to_pack1", MINF_MR);
     skip_pack_forward(builder, true, 2, false, false);
     skip_pack_forward(builder, true, 2, false, false);
-    for _ in 0..5 {
+    for _ in 0..4 {
         builder.i(MINF_TBRF);
     }
     builder.i(MINF_STOP);
@@ -1550,7 +1550,7 @@ mod tests {
                         tb_pos, bits_bits, opcode
                     );
                     assert_eq!(
-                        u64::try_from(tb_start + 5).unwrap(),
+                        u64::try_from(tb_start + 5 - 1).unwrap(),
                         machine.temp_buffer_pos,
                         "{} {} {}",
                         tb_pos,
@@ -1764,7 +1764,7 @@ mod tests {
                     tb_pos, bits_bits, 0, 1133482, 84892, 3834911, 945811, opcode,
                 );
                 machine.temp_buffer_pos =
-                    u64::try_from(tb_pos + INT_STACK_LEN + bits_bits + 1 + 3 + 6 * wlen + 5)
+                    u64::try_from(tb_pos + INT_STACK_LEN + bits_bits + 1 + 3 + 6 * wlen + 4)
                         .unwrap();
                 machine.execute();
                 let code_len = u32::try_from(code_len).unwrap();
@@ -2145,7 +2145,7 @@ mod tests {
                 let wlen = 1 << bits_bits;
                 let mut machine = machine.clone();
                 machine.temp_buffer_pos =
-                    u64::try_from(tb_pos + INT_STACK_LEN + bits_bits + 1 + 3 + 6 * wlen + 5)
+                    u64::try_from(tb_pos + INT_STACK_LEN + bits_bits + 1 + 3 + 6 * wlen + 4)
                         .unwrap();
                 machine.temp_buffer = blabla_tb_data(
                     tb_pos, bits_bits, 0, arg0val0, arg1val0, 3834911, 945811, opcode,
