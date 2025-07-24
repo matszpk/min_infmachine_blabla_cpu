@@ -697,10 +697,10 @@ pub fn load_no_pack(
 // 13: BNE imm  # if not zero
 // 14: CALL imm
 // 15: LDSP/PUSH/RET/STOP opcode2:
-//     opcode2=0: LDSP [imm]
-//     opcode2=1: WLEN [imm] # store word length to [imm]
-//     opcode2=2: RET
-//     opcode2=3: STOP
+//     0: LDSP [imm]
+//     1: WLEN [imm] # store word length to [imm]
+//     2: RET
+//     3: STOP
 //
 // Default stack position: (1<<N)-1. Stack move backward.
 //
@@ -2079,9 +2079,62 @@ mod tests {
                     834492u128,
                     Some(940151u128),
                     Some(9380491u128),
-                    Some((4321u128, 8873u128)),
+                    Some((436521u128, 884573u128)),
                 ),
                 (5, 1, 11084590, 89458290, Some(442215), Some(58965819), None),
+                (
+                    5,
+                    2,
+                    95859021,
+                    34540821,
+                    Some(4844801),
+                    Some(184021546),
+                    None,
+                ),
+                (
+                    5,
+                    3,
+                    8485921,
+                    854569490,
+                    Some(29048501),
+                    Some(70484902),
+                    None,
+                ),
+                (
+                    5,
+                    4,
+                    110109293,
+                    38505025,
+                    Some(95589507),
+                    Some(58560599),
+                    None,
+                ),
+                (5, 5, 4058047, 38548502, None, Some(85578592), None),
+                (5, 6, 81569602, 49687048, None, Some(3208426), None),
+                (5, 7, 8945895, 58689522, None, Some(660239024), None),
+                (5, 8, 810389403, 1218933023, None, Some(823034893), None),
+                (5, 9, 956049127, 59695638, None, Some(65489305), None),
+                (5, 10, 988054913, 55095038, None, None, None),
+                (5, 11, 89459521, 9045802, None, None, None),
+                (5, 12, 39505044, 5969301, None, None, None),
+                (5, 13, 405069421, 2705932104, None, None, None),
+                (5, 14, 790604926, 89687045, None, None, None),
+                (5, 16, 895696003, 540586010, None, Some(35485511), None),
+                (5, 17, 945678502, 956049215, None, Some(84505054), None),
+                (5, 18, 3459540, 596960307, None, None, None),
+                (5, 19, 94595036, 789609068, None, None, None),
+                // 16-bit
+                (
+                    4,
+                    0,
+                    3895,
+                    13449,
+                    Some(50931),
+                    Some(62039),
+                    Some((45913, 38933)),
+                ),
+                (4, 1, 3941, 48540, Some(3893), Some(7704), None),
+                (4, 5, 4401, 44907, None, Some(38821), None),
             ] {
                 let wlen = 1 << bits_bits;
                 let mut machine = machine.clone();
@@ -2129,17 +2182,28 @@ mod tests {
                 };
                 println!("Addr: {} {} {}: {}", tb_pos, bits_bits, opcode, addr);
                 let wlen128 = u128::try_from(wlen).unwrap();
-                assert_eq!(
-                    DataEq(&vec32_from_u128(
-                        (addr << bits_bits) + wlen128 - 1,
-                        wlen + 5
-                    )),
-                    DataEq(&machine.mem_address),
-                    "{} {} {}",
-                    tb_pos,
-                    bits_bits,
-                    opcode
-                );
+                if arg0val1.is_some() || arg1val1.is_some() {
+                    assert_eq!(
+                        DataEq(&vec32_from_u128(
+                            (addr << bits_bits) + wlen128 - 1,
+                            wlen + 5
+                        )),
+                        DataEq(&machine.mem_address),
+                        "{} {} {}",
+                        tb_pos,
+                        bits_bits,
+                        opcode
+                    );
+                } else {
+                    assert_eq!(
+                        DataEq(&vec32_from_u128(addr << bits_bits, wlen + 5)),
+                        DataEq(&machine.mem_address),
+                        "{} {} {}",
+                        tb_pos,
+                        bits_bits,
+                        opcode
+                    );
+                };
                 let exp_tb = if let Some((val0, val1)) = arg01val2 {
                     blabla_tb_data(tb_pos, bits_bits, 0, val0, val1, 3834911, 945811, opcode)
                 } else if let Some(val0) = arg0val1 {
