@@ -2140,6 +2140,36 @@ mod tests {
                     bits_bits,
                     opcode
                 );
+                let exp_tb = if let Some((val0, val1)) = arg01val2 {
+                    blabla_tb_data(tb_pos, bits_bits, 0, val0, val1, 3834911, 945811, opcode)
+                } else if let Some(val0) = arg0val1 {
+                    blabla_tb_data(
+                        tb_pos,
+                        bits_bits,
+                        0,
+                        val0,
+                        arg1val1.unwrap(),
+                        3834911,
+                        945811,
+                        opcode,
+                    )
+                } else if let Some(val0) = arg1val1 {
+                    blabla_tb_data(
+                        tb_pos, bits_bits, 0, val0, arg0val0, 3834911, 945811, opcode,
+                    )
+                } else {
+                    blabla_tb_data(
+                        tb_pos, bits_bits, 0, arg0val0, arg1val0, 3834911, 945811, opcode,
+                    )
+                };
+                assert_eq!(
+                    DataEq(&exp_tb),
+                    DataEq(&machine.temp_buffer),
+                    "{} {} {}",
+                    tb_pos,
+                    bits_bits,
+                    opcode
+                );
             }
         }
     }
