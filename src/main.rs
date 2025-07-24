@@ -736,25 +736,29 @@ pub fn store_no_pack(
 //
 // version 3:
 // 0: LD [[imm0]],[[imm1]]
-// 1: ADC [imm0],[imm1]
-// 2: AND [imm0],[imm1]
-// 3: XOR [imm0],[imm1]
-// 4: MOV [imm0],[imm1]
-// 5: MOV [imm1],imm0
-// 6: ROR [imm]
-// 7: PUSH [imm]; load stack position (current address) to [imm]
-// 8: JUMP [imm]
-// 9: POP [imm]
-// 10: PUSH imm
-// 11: CHC imm        # set Carry=[imm]
+// 1: XOR [imm0],[imm1]
+// 2: ADC [imm0],[imm1]
+// 3: SBC [imm0],[imm1]
+// 4: AND [imm0],[imm1]
+// 5: OR [imm0],[imm1]
+// 6: MOV [imm0],[imm1]
+// 7: MOV [imm1],imm0
+// 8: PUSH [imm]; load stack position (current address) to [imm]
+// 9: JUMP [imm]
+// 10: POP [imm]
+// 11: PUSH imm
 // 12: BCC imm  # if no carry
 // 13: BNE imm  # if not zero
 // 14: CALL imm
 // 15: LDSP/PUSH/RET/STOP opcode2:
-//     0: LDSP [imm]
-//     1: WLEN [imm] # store word length to [imm]
-//     2: RET
-//     3: STOP
+//     0: ROR [imm]
+//     1: LDSP [imm]
+//     2: WLEN [imm] # store word length to [imm]
+//     3: RET
+//     4: CLC
+//     5: SEC
+//     6: STOP
+//     7: STOP
 //
 // Default stack position: (1<<N)-1. Stack move backward.
 //
@@ -1084,8 +1088,11 @@ pub fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_TBB, loc.t("two_args_bit_back")));
     loc.l("opc_4_7");
     loc.i(MINF_TBR);
+    loc.i((MINF_TBB, loc.t("two_args_bit_back"), loc.t("opc_6_7")));
+    loc.l("opc_6_7");
+    loc.i(MINF_TBR);
     loc.i((
-        MINF_TBB,
+        MINF_MR,
         loc.t("two_args_bit_back"),
         loc.t("one_arg_bit_back"),
     ));
@@ -1097,14 +1104,19 @@ pub fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_TBB, MINF_STOP, loc.t("opc_10_17"), 1isize));
     loc.l("opc_10_17");
     loc.i(MINF_TBR);
-    loc.i((MINF_TBB, MINF_STOP, loc.t("opc_10_13"), 1isize));
+    loc.i((MINF_TBB, MINF_TBB, loc.t("opc_10_13"), loc.t("opc_14_17")));
     loc.l("opc_10_13");
     loc.i(MINF_TBR);
+    loc.i((MINF_TBB, loc.t("one_arg_bit_back"), loc.t("opc_12_13")));
+    loc.l("opc_12_13");
+    loc.i(MINF_TBR);
     loc.i((
-        MINF_TBB,
+        MINF_MR,
         loc.t("one_arg_bit_back"),
         loc.t("zero_args_bit_back"),
     ));
+    loc.l("opc_14_17");
+    loc.i((MINF_TBB, loc.t("zero_args_bit_back")));
     //
     loc.l("two_args_bit_back");
     loc.i((MINF_TBB, loc.t("two_args_back")));
@@ -1216,10 +1228,10 @@ pub fn blabla_load_instr_indirects(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBR);
     loc.i((MINF_TBB, loc.t("opc_4_5"), loc.t("opc_6_7")));
     loc.l("opc_4_5");
+    loc.i((MINF_TBB, loc.t("two_args_back")));
+    loc.l("opc_6_7");
     loc.i(MINF_TBR);
     loc.i((MINF_TBB, loc.t("two_args_back"), loc.t("one_arg_back")));
-    loc.l("opc_6_7");
-    loc.i((MINF_TBB, loc.t("one_arg_back")));
     loc.l("opc_8_f");
     loc.i(MINF_TBR);
     loc.i((MINF_TBB, loc.t("opc_8_b"), loc.t("opc_c_f")));
@@ -1235,13 +1247,18 @@ pub fn blabla_load_instr_indirects(builder: &mut MIStdSVHBuilder) {
     loc.l("opc_10_1f");
     loc.i(MINF_TBB);
     loc.l("opc_10_17");
-    loc.i(MINF_TBB);
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBB, loc.t("opc_10_13"), loc.t("opc_14_17")));
     loc.l("opc_10_13");
     loc.i(MINF_TBR);
     loc.i((MINF_TBB, loc.t("opc_10_11"), loc.t("opc_12_13")));
     loc.l("opc_10_11");
     loc.i((MINF_TBB, loc.t("one_arg_back")));
     loc.l("opc_12_13");
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBB, loc.t("one_arg_back"), loc.t("zero_args_back")));
+    loc.l("opc_14_17");
+    loc.i(MINF_TBB);
     loc.i((MINF_TBB, loc.t("zero_args_back")));
     // at after opcode
     loc.l("two_args_twice_back");
@@ -1760,7 +1777,7 @@ mod tests {
                 (5, 3u8, Some(0xe1602), Some(0xd65521)),
                 (5, 4u8, Some(0xf427), Some(0x95423)),
                 (5, 5u8, Some(0x8546), Some(0xe113)),
-                (5, 6u8, Some(0x8546), None),
+                (5, 6u8, Some(0x8546), Some(0xb441)),
                 (5, 7u8, Some(0xa5750), None),
                 (5, 8u8, Some(0xa3751), None),
                 (5, 9u8, Some(0xc2751), None),
@@ -1771,15 +1788,19 @@ mod tests {
                 (5, 14u8, Some(0xd320), None),
                 (5, 16u8, Some(0xa0521), None),
                 (5, 17u8, Some(0xb026), None),
-                (5, 18u8, None, None),
+                (5, 18u8, Some(0xc556), None),
                 (5, 19u8, None, None),
+                (5, 20u8, None, None),
+                (5, 21u8, None, None),
+                (5, 22u8, None, None),
+                (5, 23u8, None, None),
                 (4, 0u8, Some(0xcu128), Some(0xd3u128)),
                 (4, 1u8, Some(0xa456), Some(0xd32)),
                 (4, 2u8, Some(0xb156), Some(0xd325)),
                 (4, 3u8, Some(0xe1602), Some(0xd621)),
                 (4, 4u8, Some(0xf427), Some(0x9523)),
                 (4, 5u8, Some(0x8546), Some(0xe113)),
-                (4, 6u8, Some(0x8546), None),
+                (4, 6u8, Some(0x8546), Some(0xb441)),
                 (4, 7u8, Some(0xa5750), None),
                 (4, 8u8, Some(0xa3751), None),
                 (4, 9u8, Some(0xc2751), None),
@@ -1790,8 +1811,12 @@ mod tests {
                 (4, 14u8, Some(0xd320), None),
                 (4, 16u8, Some(0xa0521), None),
                 (4, 17u8, Some(0xb026), None),
-                (4, 18u8, None, None),
+                (5, 18u8, Some(0xc556), None),
                 (4, 19u8, None, None),
+                (4, 20u8, None, None),
+                (4, 21u8, None, None),
+                (4, 22u8, None, None),
+                (4, 23u8, None, None),
             ] {
                 let wlen = 1 << bits_bits;
                 // let nibble_count = (u128::BITS - arg0.leading_zeros()) >> 2;
@@ -2180,8 +2205,8 @@ mod tests {
                     Some(58560599),
                     None,
                 ),
-                (5, 5, 4058047, 38548502, None, Some(85578592), None),
-                (5, 6, 81569602, 49687048, None, Some(3208426), None),
+                (5, 5, 4058047, 38548502, Some(5620052), Some(85578592), None),
+                (5, 6, 81569602, 49687048, Some(3945031), Some(3208426), None),
                 (5, 7, 8945895, 58689522, None, Some(660239024), None),
                 (5, 8, 810389403, 1218933023, None, Some(823034893), None),
                 (5, 9, 956049127, 59695638, None, Some(65489305), None),
@@ -2192,8 +2217,12 @@ mod tests {
                 (5, 14, 790604926, 89687045, None, None, None),
                 (5, 16, 895696003, 540586010, None, Some(35485511), None),
                 (5, 17, 945678502, 956049215, None, Some(84505054), None),
-                (5, 18, 3459540, 596960307, None, None, None),
-                (5, 19, 94595036, 789609068, None, None, None),
+                (5, 18, 4859319, 48595921, None, Some(58590239), None),
+                (5, 19, 3459540, 596960307, None, None, None),
+                (5, 20, 94595036, 789609068, None, None, None),
+                (5, 21, 558934926, 3849291, None, None, None),
+                (5, 22, 8945301, 89459402, None, None, None),
+                (5, 23, 894502021, 54959059, None, None, None),
                 // 16-bit
                 (
                     4,
@@ -2205,7 +2234,7 @@ mod tests {
                     Some((45913, 38933)),
                 ),
                 (4, 1, 3941, 48540, Some(3893), Some(7704), None),
-                (4, 5, 4401, 44907, None, Some(38821), None),
+                (4, 7, 4401, 44907, None, Some(38821), None),
             ] {
                 let wlen = 1 << bits_bits;
                 let mut machine = machine.clone();
