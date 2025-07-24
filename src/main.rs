@@ -780,19 +780,68 @@ pub fn andorxor_2pack(b: &mut MIStdSVHBuilder) {
     l.i((MINF_MR, l.t("loop0"), 1isize));
 }
 
-pub fn adcsbc_2pack(b: &mut MIStdSVHBuilder) {
-    let mut l = anon_local_labels(b);
-    let drf = MINF_TBRF;
-    let dr = MINF_TBR;
-    let (drw0, drw1) = (MINF_TBRW0, MINF_TBRW1);
-    let erf = MINF_MARF;
-    let er = MINF_MAR;
-    let eb = MINF_MAB;
-    // mem_addr bits:
-    // 0 - adc, 1 - sbc
-    l.switch(2);
-    l.l("loop0");
-    l.i(er);
+// ADC - add with carry, state is carry
+pub fn adc_pack<IntoRel>(
+    b: &mut MIStdSVHBuilder,
+    tb: bool,
+    field_num: usize,
+    field0: usize,
+    field1: usize,
+    jumps: &[IntoRel],
+) where
+    IntoRel: Clone,
+    MinInfRelSV<String>: From<IntoRel>,
+{
+    process_pack::<IntoRel, &str>(
+        b,
+        tb,
+        false,
+        field_num,
+        2,
+        &[
+            (field0, 4, false, &[0b000, 0b100, 0b010, 0b110]),
+            (
+                field1,
+                2,
+                true,
+                &[0b00, 0b01, 0b01, 0b10, 0b01, 0b10, 0b10, 0b11],
+            ),
+        ],
+        jumps,
+        &[],
+    );
+}
+
+// SBC - subtract with carry (A-B-!C), state is carry
+pub fn sbc_pack<IntoRel>(
+    b: &mut MIStdSVHBuilder,
+    tb: bool,
+    field_num: usize,
+    field0: usize,
+    field1: usize,
+    jumps: &[IntoRel],
+) where
+    IntoRel: Clone,
+    MinInfRelSV<String>: From<IntoRel>,
+{
+    process_pack::<IntoRel, &str>(
+        b,
+        tb,
+        false,
+        field_num,
+        2,
+        &[
+            (field0, 4, false, &[0b000, 0b100, 0b010, 0b110]),
+            (
+                field1,
+                2,
+                true,
+                &[0b01, 0b00, 0b10, 0b01, 0b10, 0b01, 0b11, 0b10],
+            ),
+        ],
+        jumps,
+        &[],
+    );
 }
 
 // BLABLA CPU:
