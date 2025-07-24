@@ -1275,6 +1275,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     // if LD then mem_address=[arg0], R1=[[arg1]]
     // if 2-argument instruction then mem_address=arg0, R1=[arg1]
     // if 1-argument instruction then mem_address=arg0, R0=[arg0]
+    // if MOV [imm1],imm0 then mem_address=arg1, R0=[arg1], R1=arg0
     loc.l("end");
 }
 
