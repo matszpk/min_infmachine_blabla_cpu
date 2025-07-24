@@ -1108,8 +1108,9 @@ pub fn add_blabla_load_indirect(builder: &mut MIStdSVHBuilder) {
         loc.i(MINF_TBRF); // skip 1
         forward_to_one(&mut loc.b, true);
         loc.i(MINF_TBRF);
-        // move mem_address by (bits_bits)
+        // clear mem_address lower bits_bits bits
         loc.l("mamloop");
+        loc.i(MINF_MARW0);
         loc.i(MINF_TBRF);
         loc.i((MINF_MARF, loc.t("mamloop"), 1isize));
         loc.l("mamloopend");
