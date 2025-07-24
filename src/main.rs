@@ -747,6 +747,54 @@ pub fn ifzero_pack<IntoRel>(
     );
 }
 
+pub fn andorxor_2pack(b: &mut MIStdSVHBuilder) {
+    let mut l = anon_local_labels(b);
+    let drf = MINF_TBRF;
+    let dr = MINF_TBR;
+    let (drw0, drw1) = (MINF_TBRW0, MINF_TBRW1);
+    let erf = MINF_MARF;
+    let er = MINF_MAR;
+    let eb = MINF_MAB;
+    // mem_addr bits:
+    // 00 - and, 10 - or, x1 - xor
+    l.l("loop0");
+    l.i(erf);
+    l.i((er, l.t("andor"), l.t("xor")));
+    l.l("andor");
+    l.i((drf, l.t("and"), l.t("or")));
+    l.l("and");
+    l.i((drw0, l.t("endop"), 1isize));
+    l.l("andx");
+    l.i((drw0, drw1, l.t("endop")));
+    l.l("or");
+    l.i((drw1, 1isize, l.t("endop")));
+    l.i((drw0, drw1, l.t("endop")));
+    l.l("xor");
+    l.i(drf);
+    l.i((dr, l.t("andx"), 1isize));
+    l.i((drw1, drw0));
+    l.l("endop");
+    l.i(eb);
+    l.i(drf);
+    l.i(drf);
+    l.i((MINF_MR, l.t("loop0"), 1isize));
+}
+
+pub fn adcsbc_2pack(b: &mut MIStdSVHBuilder) {
+    let mut l = anon_local_labels(b);
+    let drf = MINF_TBRF;
+    let dr = MINF_TBR;
+    let (drw0, drw1) = (MINF_TBRW0, MINF_TBRW1);
+    let erf = MINF_MARF;
+    let er = MINF_MAR;
+    let eb = MINF_MAB;
+    // mem_addr bits:
+    // 0 - adc, 1 - sbc
+    l.switch(2);
+    l.l("loop0");
+    l.i(er);
+}
+
 // BLABLA CPU:
 // N - length of word (must be power of 2).
 // Registers: R0 (hidden), R1 (hidden), PC, FLAGS (C,Z)
