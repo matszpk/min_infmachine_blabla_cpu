@@ -665,6 +665,60 @@ pub fn load_no_pack(
     l.l("end");
 }
 
+// store data without mem_address overflowing.
+pub fn store_no_pack(
+    b: &mut MIStdSVHBuilder,
+    revdir: bool,
+    mem_revdir: bool,
+    field_num: usize,
+    field: usize,
+) {
+    let mut l = anon_local_labels(b);
+    let drf = MINF_TBRF;
+    let db = MINF_TBB;
+    let dr = MINF_TBR;
+    assert!(field < field_num);
+    let mut fno = if revdir { field_num } else { 0 };
+    l.l("loop0");
+    if fno < field {
+        for _ in fno..field {
+            l.i(drf);
+        }
+    } else if fno > field {
+        for _ in field..fno {
+            l.i(db);
+        }
+    }
+    fno = field;
+    if revdir {
+        l.i(dr);
+    } else {
+        l.i(drf);
+        fno += 1;
+    }
+    l.i((MINF_MRW0, MINF_MRW1));
+    if revdir {
+        for _ in 0..fno {
+            l.i(db);
+        }
+        l.i(db);
+        l.i((dr, l.t("end"), 1isize));
+    } else {
+        for _ in fno..field_num {
+            l.i(drf);
+        }
+        l.i(drf);
+    }
+    l.i((MINF_MR, 1isize, l.t("end")));
+    if mem_revdir {
+        dec_mem_address(&mut l.b);
+    } else {
+        inc_mem_address(&mut l.b);
+    }
+    l.i((MINF_MR, l.t("loop0"), 1isize));
+    l.l("end");
+}
+
 // BLABLA CPU:
 // N - length of word (must be power of 2).
 // Registers: R0 (hidden),R1 (hidden),PC,FLAGS (C,Z)
@@ -1218,6 +1272,9 @@ pub fn blabla_load_instr_indirects(builder: &mut MIStdSVHBuilder) {
 pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_execute_instr");
     loc.l("start");
+    // if LD then mem_address=[arg0], R1=[[arg1]]
+    // if 2-argument instruction then mem_address=arg0, R1=[arg1]
+    // if 1-argument instruction then mem_address=arg0, R0=[arg0]
     loc.l("end");
 }
 
@@ -2230,9 +2287,9 @@ mod tests {
                         945811,
                         opcode,
                     )
-                } else if let Some(val0) = arg1val1 {
+                } else if let Some(val1) = arg1val1 {
                     blabla_tb_data(
-                        tb_pos, bits_bits, 0, val0, arg0val0, 3834911, 945811, opcode,
+                        tb_pos, bits_bits, 0, val1, arg0val0, 3834911, 945811, opcode,
                     )
                 } else {
                     blabla_tb_data(
