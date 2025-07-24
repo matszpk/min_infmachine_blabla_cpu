@@ -1161,7 +1161,6 @@ pub fn blabla_load_instr_indirects(builder: &mut MIStdSVHBuilder) {
         loc.t("two_args_back"),
     ));
     loc.l("opc_2_3");
-    loc.i(MINF_TBB);
     loc.i((MINF_TBB, loc.t("two_args_back")));
     loc.l("opc_4_7");
     loc.i(MINF_TBR);
@@ -2069,6 +2068,90 @@ mod tests {
                     bits_bits,
                     indaddr,
                     value
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_blabla_load_instr_indirects() {
+        let machine = gen_machine(|builder| {
+            add_blabla_back_to_stack_top(builder, 0);
+            add_blabla_back_to_stack_top_p2(builder, 1);
+            add_blabla_swap_pack(builder);
+            add_blabla_load_indirect(builder);
+            blabla_load_instr_indirects(builder);
+            builder.i(MINF_STOP);
+        });
+        for tb_pos in [0usize, 5, 15] {
+            for (bits_bits, opcode, arg0val0, arg1val0, arg0val1, arg1val1, arg01val2) in [
+                (
+                    5usize,
+                    0u8,
+                    8349021u128,
+                    834492u128,
+                    Some(940151u128),
+                    Some(9380491u128),
+                    Some((4321u128, 8873u128)),
+                ),
+                (5, 1, 11084590, 89458290, Some(442215), Some(58965819), None),
+            ] {
+                let wlen = 1 << bits_bits;
+                let mut machine = machine.clone();
+                machine.temp_buffer_pos =
+                    u64::try_from(tb_pos + INT_STACK_LEN + bits_bits + 1 + 3 + 6 * wlen + 5)
+                        .unwrap();
+                machine.temp_buffer = blabla_tb_data(
+                    tb_pos, bits_bits, 0, arg0val0, arg1val0, 3834911, 945811, opcode,
+                );
+                if let Some(val) = arg0val1 {
+                    machine_write_mem_cell(&mut machine, bits_bits, arg0val0, val);
+                    if let Some((val2, _)) = arg01val2 {
+                        machine_write_mem_cell(&mut machine, bits_bits, val, val2);
+                    }
+                }
+                if let Some(val) = arg1val1 {
+                    machine_write_mem_cell(&mut machine, bits_bits, arg1val0, val);
+                    if let Some((_, val2)) = arg01val2 {
+                        machine_write_mem_cell(&mut machine, bits_bits, val, val2);
+                    }
+                }
+                println!("TC: {} {} {}", tb_pos, bits_bits, opcode);
+                machine.execute();
+                assert_eq!(
+                    0, machine.mem_address_pos,
+                    "{} {} {}",
+                    tb_pos, bits_bits, opcode
+                );
+                assert_eq!(
+                    u64::try_from(tb_pos).unwrap(),
+                    machine.temp_buffer_pos,
+                    "{} {} {}",
+                    tb_pos,
+                    bits_bits,
+                    opcode
+                );
+                let addr = if arg01val2.is_some() {
+                    arg0val1.unwrap()
+                } else if arg0val1.is_some() {
+                    arg0val0
+                } else if arg1val1.is_some() {
+                    arg1val0
+                } else {
+                    0
+                };
+                println!("Addr: {} {} {}: {}", tb_pos, bits_bits, opcode, addr);
+                let wlen128 = u128::try_from(wlen).unwrap();
+                assert_eq!(
+                    DataEq(&vec32_from_u128(
+                        (addr << bits_bits) + wlen128 - 1,
+                        wlen + 5
+                    )),
+                    DataEq(&machine.mem_address),
+                    "{} {} {}",
+                    tb_pos,
+                    bits_bits,
+                    opcode
                 );
             }
         }
