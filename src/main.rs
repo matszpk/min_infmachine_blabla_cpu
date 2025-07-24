@@ -1078,6 +1078,7 @@ pub fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
     loc.l("one_arg");
     loc.b.call_01("blabla_load_arg", MINF_MR);
     loc.l("zero_args");
+    loc.i(MINF_TBRW1);
     // at end of R0,R1 pack
     loc.l("end");
 }
@@ -1242,6 +1243,10 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     blabla_load_opcode(builder);
     blabla_load_instr_args(builder);
     blabla_ma_to_pc(builder);
+    skip_pack_forward(builder, true, 2, false, false);
+    for _ in 0..5 {
+        builder.i(MINF_TBRF);
+    }
     blabla_load_instr_indirects(builder);
     builder.i(MINF_STOP);
     assert!(
@@ -1792,7 +1797,7 @@ mod tests {
                     bits_bits,
                     opcode
                 );
-                let mut exp_tb = if let Some((_, arg0_value)) = arg0dec {
+                let exp_tb = if let Some((_, arg0_value)) = arg0dec {
                     if let Some((_, arg1_value)) = arg1dec {
                         blabla_tb_data(
                             tb_pos, bits_bits, 0, arg0_value, arg1_value, 3834911, 945811, opcode,
@@ -1808,9 +1813,6 @@ mod tests {
                         tb_pos, bits_bits, 0, 1133482, 84892, 3834911, 945811, opcode,
                     )
                 };
-                if arg0dec.is_some() || arg1dec.is_some() {
-                    exp_tb[0] &= !(1 << tb_pos); // clear bit at start of stack
-                }
                 assert_eq!(
                     DataEq(&exp_tb),
                     DataEq(&machine.temp_buffer),
