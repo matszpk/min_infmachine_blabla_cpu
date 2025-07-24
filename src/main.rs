@@ -1215,6 +1215,12 @@ pub fn blabla_load_instr_indirects(builder: &mut MIStdSVHBuilder) {
     loc.l("end");
 }
 
+pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
+    let mut loc = LocalLabels::new(builder, "blabla_execute_instr");
+    loc.l("start");
+    loc.l("end");
+}
+
 pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     add_blabla_to_pack1(builder, 0);
     add_blabla_back_to_stack_top(builder, 0);
@@ -1240,6 +1246,7 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     for _ in 0..4 {
         builder.i(MINF_TBRF);
     }
+    blabla_execute_instr(builder);
     builder.i(MINF_STOP);
     assert!(
         builder
