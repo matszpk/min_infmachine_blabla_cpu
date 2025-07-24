@@ -735,11 +735,11 @@ pub fn store_no_pack(
 // If sign=1 then offset is negative: -value-1.
 //
 // version 3:
-// 0: LD [[imm1]],[[imm0]]
-// 1: ADC [imm1],[imm0]
-// 2: AND [imm1],[imm0]
-// 3: XOR [imm1],[imm0]
-// 4: MOV [imm1],[imm0]
+// 0: LD [[imm0]],[[imm1]]
+// 1: ADC [imm0],[imm1]
+// 2: AND [imm0],[imm1]
+// 3: XOR [imm0],[imm1]
+// 4: MOV [imm0],[imm1]
 // 5: MOV [imm1],imm0
 // 6: ROR [imm]
 // 7: PUSH [imm]; load stack position (current address) to [imm]
