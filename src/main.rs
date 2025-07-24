@@ -33,6 +33,10 @@ pub fn anon_local_labels(b: &mut MIStdSVHBuilder) -> LocalLabels<MIStdSVHBuilder
     l
 }
 
+pub fn next_start() -> String {
+    format!("__anon_{}__:__start__", get_gcounter())
+}
+
 pub fn to_start(b: &mut MIStdSVHBuilder, tb: bool) {
     let bb = minf_db(tb);
     b.i(bb);
@@ -719,9 +723,34 @@ pub fn store_no_pack(
     l.l("end");
 }
 
+// init_state=1 for checking
+pub fn ifzero_pack<IntoRel>(
+    b: &mut MIStdSVHBuilder,
+    tb: bool,
+    revdir: bool,
+    field_num: usize,
+    field0: usize,
+    jumps: &[IntoRel],
+) where
+    IntoRel: Clone,
+    MinInfRelSV<String>: From<IntoRel>,
+{
+    process_pack::<IntoRel, &str>(
+        b,
+        tb,
+        revdir,
+        field_num,
+        2,
+        &[(field0, 2, false, &[0b00, 0b00, 0b10, 0b00])],
+        jumps,
+        &[],
+    );
+}
+
 // BLABLA CPU:
 // N - length of word (must be power of 2).
-// Registers: R0 (hidden),R1 (hidden),PC,FLAGS (C,Z)
+// Registers: R0 (hidden), R1 (hidden), PC, FLAGS (C,Z)
+// FLAGS: bit 0 - carry (C), bit 1 - zero (Z).
 //
 // Instr format:
 // Divide into nibbles (4-bit words):
@@ -1276,6 +1305,40 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     // if 2-argument instruction then mem_address=arg0, R1=[arg1]
     // if 1-argument instruction then mem_address=arg0, R0=[arg0]
     // if MOV [imm1],imm0 then mem_address=arg1, R0=[arg1], R1=arg0
+    // change Z flag
+    loc.l("store");
+    // clear mem_address lower bits_bits bits
+    loc.l("mamloop");
+    loc.i(MINF_MARW0);
+    loc.i(MINF_TBRF);
+    loc.i((MINF_MARF, loc.t("mamloop"), 1isize));
+    loc.l("mamloopend");
+    // skip flags
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    // store
+    loc.l("store_result");
+    store_no_pack(&mut loc.b, false, false, 2, 1);
+    loc.i(MinInfBInstrSV::new_01_rsv(
+        MINF_TBB,
+        (next_start(), 0usize, 2usize),
+    ));
+    ifzero_pack::<&str>(&mut loc.b, true, true, 2, 1, &[]);
+    let after_checkzero = loc.t("after_checkzero");
+    loc.i(MinInfBInstrSV::new([
+        (MINF_MARW0, (&after_checkzero, 0usize, 1usize)),
+        (MINF_MARW1, (&after_checkzero, 0usize, 1usize)),
+    ]));
+    loc.switch(1);
+    loc.l("after_checkzero");
+    loc.i(MINF_TBB);
+    loc.i(MINF_MARW0);
+    loc.i((MINF_TBRW0, MINF_TBRW1));
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    // skip 1 before flags
+    loc.i(MINF_TBB);
     loc.l("end");
 }
 
