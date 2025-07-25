@@ -1403,6 +1403,78 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     // if 1-argument instruction then mem_address=arg0, R0=[arg0]
     // if MOV [imm1],imm0 then mem_address=arg1, R0=[arg1], R1=arg0
     // change Z flag
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_TBB, loc.t("opc_0_f"), loc.t("opc_10_1f")));
+    loc.l("opc_0_f");
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_TBB, loc.t("opc_0_7"), loc.t("opc_8_f")));
+    loc.l("opc_0_7");
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_TBB, loc.t("opc_0_3"), loc.t("opc_4_7")));
+    loc.l("opc_0_3");
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_TBB, loc.t("opc_0_1"), loc.t("opc_2_3_adcsbc")));
+    loc.l("opc_0_1");
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_TBB, loc.t("opc_0_ld"), loc.t("opc_1_xor")));
+    loc.l("opc_0_ld");
+    loc.l("opc_1_xor");
+    loc.l("opc_2_3_adcsbc");
+    loc.i(MINF_TBRW0);
+    loc.l("opc_4_7");
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_TBB, loc.t("opc_4_5_andor"), loc.t("opc_6_7_mov")));
+    loc.l("opc_4_5_andor");
+    loc.l("opc_6_7_mov");
+    loc.l("opc_8_f");
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_TBB, loc.t("opc_8_b"), loc.t("opc_c_f")));
+    loc.l("opc_8_b");
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_TBB, loc.t("opc_8_9"), loc.t("opc_a_b")));
+    loc.l("opc_8_9");
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_TBB, loc.t("opc_8_push"), loc.t("opc_9_jmp")));
+    loc.l("opc_8_push");
+    loc.l("opc_9_jmp");
+    loc.l("opc_a_b");
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_TBB, loc.t("opc_a_pop"), loc.t("opc_b_push")));
+    loc.l("opc_a_pop");
+    loc.l("opc_b_push");
+    loc.l("opc_c_f");
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_TBB, loc.t("opc_c_d_bccbne"), loc.t("opc_e_call")));
+    loc.l("opc_c_d_bccbne");
+    loc.l("opc_e_call");
+    loc.l("opc_10_1f");
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_TBB, loc.t("opc_10_17")));
+    loc.l("opc_10_17");
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_TBB, loc.t("opc_10_13"), loc.t("opc_14_17")));
+    loc.l("opc_10_13");
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_TBB, loc.t("opc_10_11"), loc.t("opc_12_13")));
+    loc.l("opc_10_11");
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_TBB, loc.t("opc_10_ror"), loc.t("opc_11_ldsp")));
+    loc.l("opc_10_ror");
+    loc.l("opc_11_ldsp");
+    loc.l("opc_12_13");
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_TBB, loc.t("opc_12_wlen"), loc.t("opc_13_ret")));
+    loc.l("opc_12_wlen");
+    loc.l("opc_13_ret");
+    loc.l("opc_14_17");
+    loc.i(MINF_TBRW0);
+    loc.i((
+        MINF_TBB,
+        loc.t("opc_14_15_clc_sec"),
+        loc.t("opc_16_17_stop"),
+    ));
+    loc.l("opc_14_15_clc_sec");
+    loc.l("opc_16_17_stop");
     loc.l("store");
     // clear mem_address lower bits_bits bits
     loc.l("mamloop");
