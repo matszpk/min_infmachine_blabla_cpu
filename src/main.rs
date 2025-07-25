@@ -1273,8 +1273,11 @@ pub fn blabla_ma_to_pc(builder: &mut MIStdSVHBuilder) {
     from_memaddr_pack(&mut loc.b, 2, 0);
     skip_pack_backward(&mut loc.b, true, 2, false, false);
     loc.l("clear_after");
-    loc.i(MINF_MARW0); // clear bit after memaddr
-    to_start(&mut loc.b, false);
+    // clear bit after memaddr
+    loc.i(MINF_MARW0);
+    // to_start: if non-zero in pc in ma then failure
+    loc.i((MINF_MAB, MINF_STOP));
+    loc.i((MINF_MAB, 1isize, 0isize)); // go to start of mem_address
     loc.l("end");
 }
 
@@ -2177,11 +2180,20 @@ mod tests {
 
     #[test]
     fn test_blabla_ma_to_pc() {
-        let machine = gen_machine(|builder| {
+        let (machine, labels) = gen_machine_with_labels(|builder| {
             add_blabla_to_pack1(builder, 0);
             blabla_ma_to_pc(builder);
+            builder.l("end");
+            builder.i(MINF_STOP);
             builder.i(MINF_STOP);
         });
+        let end_pos = u64::try_from(
+            labels[labels
+                .binary_search_by_key(&"end", |(label, _)| label)
+                .unwrap()]
+            .1,
+        )
+        .unwrap();
         for tb_pos in [0usize, 5, 15] {
             for (bits_bits, pc) in [
                 (3, 0x23u128),
@@ -2200,42 +2212,48 @@ mod tests {
                     blabla_tb_data(tb_pos, bits_bits, 0, 834491, 18011, 845810, 90381, 0);
                 machine.mem_address = vec32_from_u128(pc << 2, wlen + 2);
                 machine.execute();
-                assert_eq!(
-                    0, machine.mem_address_pos,
-                    "{} {} {}",
-                    tb_pos, bits_bits, pc
-                );
-                assert_eq!(
-                    u64::try_from(tb_pos + INT_STACK_LEN + bits_bits + 1 + 3 + 3 * wlen).unwrap(),
-                    machine.temp_buffer_pos,
-                    "{} {} {}",
-                    tb_pos,
-                    bits_bits,
-                    pc
-                );
-                let fixed_pc = if wlen < 128 {
-                    // clear bit after pc
-                    pc & !(1 << wlen)
+                if pc >= (1 << wlen) {
+                    assert_ne!(u64::try_from(end_pos + 1).unwrap(), machine.state_u64());
                 } else {
-                    pc
-                };
-                assert_eq!(
-                    DataEq(&vec32_from_u128(fixed_pc << 2, wlen + 2)),
-                    DataEq(&machine.mem_address),
-                    "{} {} {}",
-                    tb_pos,
-                    bits_bits,
-                    pc
-                );
-                let exp_tb = blabla_tb_data(tb_pos, bits_bits, 0, 834491, 18011, pc, 90381, 0);
-                assert_eq!(
-                    DataEq(&exp_tb),
-                    DataEq(&machine.temp_buffer),
-                    "{} {} {}",
-                    tb_pos,
-                    bits_bits,
-                    pc
-                );
+                    assert_eq!(u64::try_from(end_pos + 1).unwrap(), machine.state_u64());
+                    assert_eq!(
+                        0, machine.mem_address_pos,
+                        "{} {} {}",
+                        tb_pos, bits_bits, pc
+                    );
+                    assert_eq!(
+                        u64::try_from(tb_pos + INT_STACK_LEN + bits_bits + 1 + 3 + 3 * wlen)
+                            .unwrap(),
+                        machine.temp_buffer_pos,
+                        "{} {} {}",
+                        tb_pos,
+                        bits_bits,
+                        pc
+                    );
+                    let fixed_pc = if wlen < 128 {
+                        // clear bit after pc
+                        pc & !(1 << wlen)
+                    } else {
+                        pc
+                    };
+                    assert_eq!(
+                        DataEq(&vec32_from_u128(fixed_pc << 2, wlen + 2)),
+                        DataEq(&machine.mem_address),
+                        "{} {} {}",
+                        tb_pos,
+                        bits_bits,
+                        pc
+                    );
+                    let exp_tb = blabla_tb_data(tb_pos, bits_bits, 0, 834491, 18011, pc, 90381, 0);
+                    assert_eq!(
+                        DataEq(&exp_tb),
+                        DataEq(&machine.temp_buffer),
+                        "{} {} {}",
+                        tb_pos,
+                        bits_bits,
+                        pc
+                    );
+                }
             }
         }
     }
