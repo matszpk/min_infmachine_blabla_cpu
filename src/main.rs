@@ -1480,7 +1480,8 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBB);
     // skip bits_bits
     back_to_one(&mut loc.b, true);
-    loc.i((MINF_TBB, loc.t("store")));
+    loc.i(MINF_MAB);
+    loc.i((MINF_TBRF, loc.t("store")));
     //
     loc.l("do_sbc");
     let sbc_start = next_start();
