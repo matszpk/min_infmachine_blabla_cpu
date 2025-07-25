@@ -1522,7 +1522,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.l("after_store");
     loc.i(MinInfBInstrSV::new_01_rsv(
         MINF_TBB,
-        (next_start(), 0usize, 2usize),
+        (next_start(), 1usize, 2usize),
     ));
     ifzero_pack::<&str>(&mut loc.b, true, true, 2, 1, &[]);
     let after_checkzero = loc.t("after_checkzero");
@@ -2725,24 +2725,62 @@ mod tests {
             exp_mem_reads: Vec<(u128, u128)>,
         }
         for tb_pos in [0usize, 5, 15] {
-            for (i, tc) in [TestCase {
-                bits_bits: 5,
-                flags: 0,
-                opcode: 0,
-                pc: 0,
-                sp: 0xffffffff,
-                mem_writes: vec![
-                    (0, 0xda0),
-                    (2, 484921),
-                    (5, 8405103),
-                    (484921, 84949210),
-                    (8405103, 1945059105),
-                ],
-                exp_flags: 0,
-                exp_pc: 3,
-                exp_sp: 0xffffffff,
-                exp_mem_reads: vec![(484921, 1945059105), (8405103, 1945059105)],
-            }]
+            for (i, tc) in [
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    opcode: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![
+                        (0, 0xda0),
+                        (2, 484921),
+                        (5, 8405103),
+                        (484921, 84949210),
+                        (8405103, 1945059105),
+                    ],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(484921, 1945059105), (8405103, 1945059105)],
+                },
+                TestCase {
+                    bits_bits: 5,
+                    flags: 3,
+                    opcode: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![
+                        (0, 0xda0),
+                        (2, 484921),
+                        (5, 8405103),
+                        (484921, 84949210),
+                        (8405103, 1945059105),
+                    ],
+                    exp_flags: 1,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(484921, 1945059105), (8405103, 1945059105)],
+                },
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    opcode: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![
+                        (0, 0xda0),
+                        (2, 484921),
+                        (5, 8405103),
+                        (484921, 84949210),
+                        (8405103, 0),
+                    ],
+                    exp_flags: 2,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(484921, 0), (8405103, 0)],
+                },
+            ]
             .into_iter()
             .enumerate()
             {
