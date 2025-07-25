@@ -1438,6 +1438,62 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     //
     loc.l("opc_2_3_adcsbc");
     loc.i(MINF_TBRW0);
+    loc.i((MINF_MARW0, MINF_MARW1));
+    loc.i(MINF_MARF);
+    loc.i(MINF_TBB);
+    loc.l("adcsbc_skip_back");
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    loc.l("adcsbc_skip_to_carry");
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB); // to carry flag
+    loc.i(MINF_TBRF);
+    loc.i((MINF_MARW0, MINF_MARW1));
+    loc.l("adcsbc_skip_to_opcode");
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_MAB); // to opcode
+    loc.l("adcsbc_opcode");
+    loc.i(MINF_MARF);
+    loc.i((MINF_MAR, loc.t("do_adc"), loc.t("do_sbc")));
+    loc.l("do_adc");
+    let adc_start = next_start();
+    loc.i(MinInfBInstrSV::new([
+        (MINF_MR, (&adc_start, 0usize, 2usize), (&adc_start, 1usize, 2usize)),
+    ]));
+    loc.switch(2);
+    adc_pack::<&str>(&mut loc.b, true, 2, 0, 1, &[]);
+    loc.l("do_adcsbc_cset");
+    loc.i(MinInfBInstrSV::new([
+        (MINF_MARW0, (loc.t("do_adcsbc_end"), 0usize, 1usize)),
+        (MINF_MARW1, (loc.t("do_adcsbc_end"), 0usize, 1usize)),
+    ]));
+    loc.switch(1);
+    loc.l("do_adcsbc_end");
+    skip_pack_backward(&mut loc.b, true, 2, false, true);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_MARW0);
+    // set carry flag
+    loc.i((MINF_TBRW0, MINF_TBRW1));
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    // skip bits_bits
+    back_to_one(&mut loc.b, true);
+    loc.i((MINF_TBB, loc.t("store")));
+    //
+    loc.l("do_sbc");
+    let sbc_start = next_start();
+    loc.i(MinInfBInstrSV::new([
+        (MINF_MR, (&sbc_start, 0usize, 2usize), (&sbc_start, 1usize, 2usize)),
+    ]));
+    loc.switch(2);
+    let do_adcsbc_cset = loc.t("do_adcsbc_cset");
+    sbc_pack(&mut loc.b, true, 2, 0, 1, &[
+        (&do_adcsbc_cset, 0usize, 2usize),
+        (&do_adcsbc_cset, 1usize, 2usize),
+    ]);
+    loc.switch(1);
     loc.l("opc_4_7");
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_4_5_andor"), loc.t("opc_6_7_mov")));
