@@ -1458,9 +1458,11 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_MAR, loc.t("do_adc"), loc.t("do_sbc")));
     loc.l("do_adc");
     let adc_start = next_start();
-    loc.i(MinInfBInstrSV::new([
-        (MINF_MR, (&adc_start, 0usize, 2usize), (&adc_start, 1usize, 2usize)),
-    ]));
+    loc.i(MinInfBInstrSV::new([(
+        MINF_MR,
+        (&adc_start, 0usize, 2usize),
+        (&adc_start, 1usize, 2usize),
+    )]));
     loc.switch(2);
     adc_pack::<&str>(&mut loc.b, true, 2, 0, 1, &[]);
     loc.l("do_adcsbc_cset");
@@ -1485,15 +1487,24 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     //
     loc.l("do_sbc");
     let sbc_start = next_start();
-    loc.i(MinInfBInstrSV::new([
-        (MINF_MR, (&sbc_start, 0usize, 2usize), (&sbc_start, 1usize, 2usize)),
-    ]));
+    loc.i(MinInfBInstrSV::new([(
+        MINF_MR,
+        (&sbc_start, 0usize, 2usize),
+        (&sbc_start, 1usize, 2usize),
+    )]));
     loc.switch(2);
     let do_adcsbc_cset = loc.t("do_adcsbc_cset");
-    sbc_pack(&mut loc.b, true, 2, 0, 1, &[
-        (&do_adcsbc_cset, 0usize, 2usize),
-        (&do_adcsbc_cset, 1usize, 2usize),
-    ]);
+    sbc_pack(
+        &mut loc.b,
+        true,
+        2,
+        0,
+        1,
+        &[
+            (&do_adcsbc_cset, 0usize, 2usize),
+            (&do_adcsbc_cset, 1usize, 2usize),
+        ],
+    );
     loc.switch(1);
     loc.l("opc_4_7");
     loc.i(MINF_TBRW0);
@@ -2845,6 +2856,51 @@ mod tests {
                     exp_pc: 3,
                     exp_sp: 0xffffffff,
                     exp_mem_reads: vec![(2, 0x34426dd), (5, 0x39e60d6)],
+                },
+                // opcode 2: ADC
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xec2), (4, 94404101), (6, 9454077)],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(4, 103858178), (6, 9454077)],
+                },
+                TestCase {
+                    bits_bits: 5,
+                    flags: 1,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xec2), (4, 94404101), (6, 9454077)],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(4, 103858179), (6, 9454077)],
+                },
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xec2), (4, 2950690256), (6, 1985840303)],
+                    exp_flags: 1,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(4, 641563263), (6, 1985840303)],
+                },
+                TestCase {
+                    bits_bits: 5,
+                    flags: 1,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xec2), (4, 2950690256), (6, 1985840303)],
+                    exp_flags: 1,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(4, 641563264), (6, 1985840303)],
                 },
                 // opcode 4: AND
                 TestCase {
