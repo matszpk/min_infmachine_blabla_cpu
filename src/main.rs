@@ -1488,6 +1488,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBRF);
     loc.i((MINF_MARF, loc.t("mamloop"), 1isize));
     loc.l("mamloopend");
+    to_start(&mut loc.b, false);
     // skip flags
     loc.i(MINF_TBRF);
     loc.i(MINF_TBRF);
@@ -1495,6 +1496,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     // store
     loc.l("store_result");
     store_no_pack(&mut loc.b, false, false, 2, 1);
+    loc.l("after_store");
     loc.i(MinInfBInstrSV::new_01_rsv(
         MINF_TBB,
         (next_start(), 0usize, 2usize),
@@ -1514,6 +1516,10 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBB);
     // skip 1 before flags
     loc.i(MINF_TBB);
+    back_to_one(&mut loc.b, true);
+    // to stack top
+    loc.i(MINF_TBB);
+    back_to_one(&mut loc.b, true);
     loc.l("end");
 }
 
