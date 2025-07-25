@@ -1543,16 +1543,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.l("end");
 }
 
-pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
-    add_blabla_to_pack1(builder, 0);
-    add_blabla_back_to_stack_top(builder, 0);
-    add_blabla_back_to_stack_top_p2(builder, 0);
-    add_blabla_back_to_stack_top_p2(builder, 1);
-    add_blabla_swap_pack(builder);
-    add_blabla_load_arg(builder);
-    add_blabla_load_indirect(builder);
-    blabla_init(builder);
-    builder.l("main_loop");
+pub fn blabla_cpu_step(builder: &mut MIStdSVHBuilder) {
     blabla_pc_to_ma(builder);
     blabla_load_opcode(builder);
     blabla_load_instr_args(builder);
@@ -1569,6 +1560,19 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
         builder.i(MINF_TBRF);
     }
     blabla_execute_instr(builder);
+}
+
+pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
+    add_blabla_to_pack1(builder, 0);
+    add_blabla_back_to_stack_top(builder, 0);
+    add_blabla_back_to_stack_top_p2(builder, 0);
+    add_blabla_back_to_stack_top_p2(builder, 1);
+    add_blabla_swap_pack(builder);
+    add_blabla_load_arg(builder);
+    add_blabla_load_indirect(builder);
+    blabla_init(builder);
+    builder.l("main_loop");
+    blabla_cpu_step(builder);
     builder.i(MINF_STOP);
     assert!(
         builder
