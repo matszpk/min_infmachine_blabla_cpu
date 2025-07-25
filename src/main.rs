@@ -767,8 +767,7 @@ pub fn andorxor_2pack(b: &mut MIStdSVHBuilder) {
     l.l("andx");
     l.i((drw0, drw1, l.t("endop")));
     l.l("or");
-    l.i((drw1, 1isize, l.t("endop")));
-    l.i((drw0, drw1, l.t("endop")));
+    l.i((drw1, l.t("andx"), l.t("endop")));
     l.l("xor");
     l.i(drf);
     l.i((dr, l.t("andx"), 1isize));
@@ -2549,6 +2548,80 @@ mod tests {
                     bits_bits,
                     opcode
                 );
+            }
+        }
+    }
+
+    pub fn pack_data_1(
+        bits: usize,
+        shift: usize,
+        field_num: usize,
+        datas: &[(usize, u128)],
+        before: u32,
+    ) -> Vec<u32> {
+        let total_bits = shift + (field_num + 1) * bits + 32;
+        let mut out_data = vec![0u32; (total_bits + 31) >> 5];
+        if shift < 32 {
+            out_data[0] = before & ((1u32 << shift) - 1);
+        } else {
+            out_data[0] = before;
+        }
+        for (fno, data) in datas {
+            for bit in 0..bits {
+                let obit = shift + (field_num + 1) * bit + fno;
+                out_data[obit >> 5] |= (u32::try_from((data >> bit) & 1).unwrap()) << (obit & 31);
+            }
+        }
+        let obit = shift + (field_num + 1) * bits - 1;
+        out_data[obit >> 5] |= 1 << (obit & 31);
+        out_data
+    }
+
+    #[test]
+    fn test_andorxor_2pack() {
+        let machine = gen_machine(|builder| {
+            andorxor_2pack(builder);
+            builder.i(MINF_STOP);
+        });
+        for op in 0..3u32 {
+            let bits = 5;
+            for av in 0..1 << bits {
+                for bv in 0..1 << bits {
+                    let mut machine = machine.clone();
+                    machine.mem_address = vec![op];
+                    machine.temp_buffer_pos = 1;
+                    machine.temp_buffer = pack_data_1(bits, 1, 2, &[(0, av), (1, bv)], 1);
+                    println!("TC: {} {} {}", op, av, bv);
+                    machine.execute();
+                    assert_eq!(0, machine.mem_address_pos, "{} {} {}", op, av, bv);
+                    let exp_tb_pos = u64::try_from(3 * bits + 1).unwrap();
+                    assert_eq!(exp_tb_pos, machine.temp_buffer_pos, "{} {} {}", op, av, bv);
+                    assert_eq!(
+                        DataEq(&vec![op]),
+                        DataEq(&machine.mem_address),
+                        "{} {} {}",
+                        op,
+                        av,
+                        bv
+                    );
+                    let cv = match op {
+                        0 => av & bv,
+                        1 | 3 => av ^ bv,
+                        2 => av | bv,
+                        _ => {
+                            panic!("Unexpected!");
+                        }
+                    };
+                    let exp_tb = pack_data_1(bits, 1, 2, &[(0, av), (1, cv)], 1);
+                    assert_eq!(
+                        DataEq(&exp_tb),
+                        DataEq(&machine.temp_buffer),
+                        "{} {} {}",
+                        op,
+                        av,
+                        bv
+                    );
+                }
             }
         }
     }
