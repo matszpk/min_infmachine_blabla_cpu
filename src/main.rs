@@ -1500,6 +1500,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
     loc.i(MINF_TBRF);
     forward_to_one(&mut loc.b, true);
+    loc.i(MINF_TBRF);
     loc.l("store");
     // clear mem_address lower bits_bits bits
     loc.l("mamloop");
