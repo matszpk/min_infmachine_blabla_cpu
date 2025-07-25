@@ -2708,14 +2708,14 @@ mod tests {
             add_blabla_swap_pack(builder);
             add_blabla_load_arg(builder);
             add_blabla_load_indirect(builder);
-            blabla_init(builder);
             builder.l("main_loop");
             blabla_cpu_step(builder);
             builder.i(MINF_STOP);
         });
         struct TestCase {
             bits_bits: usize,
-            flags: usize,
+            flags: u8,
+            opcode: u8,
             pc: u128,
             sp: u128, // stack pointer
             mem_writes: Vec<(u128, u128)>,
@@ -2728,24 +2728,89 @@ mod tests {
             for (i, tc) in [TestCase {
                 bits_bits: 5,
                 flags: 0,
+                opcode: 0,
                 pc: 0,
                 sp: 0xffffffff,
                 mem_writes: vec![
                     (0, 0xda0),
-                    (8, 484921),
-                    (20, 8405103),
-                    (4 * 484921, 84949210),
-                    (4 * 8405103, 1945059105),
+                    (2, 484921),
+                    (5, 8405103),
+                    (484921, 84949210),
+                    (8405103, 1945059105),
                 ],
                 exp_flags: 0,
                 exp_pc: 3,
                 exp_sp: 0xffffffff,
-                exp_mem_reads: vec![(4 * 484921, 1945059105)],
+                exp_mem_reads: vec![(484921, 1945059105), (8405103, 1945059105)],
             }]
             .into_iter()
             .enumerate()
             {
                 let wlen = 1 << tc.bits_bits;
+                let mut machine = machine.clone();
+                machine.temp_buffer_pos = u64::try_from(tb_pos).unwrap();
+                machine.temp_buffer = blabla_tb_data(
+                    tb_pos,
+                    tc.bits_bits,
+                    tc.flags,
+                    894594902,
+                    9505021027,
+                    tc.pc,
+                    tc.sp,
+                    tc.opcode,
+                );
+                for (addr, value) in tc.mem_writes {
+                    machine_write_mem_cell(&mut machine, tc.bits_bits, addr, value);
+                }
+                println!("TC: {} {}", tb_pos, i);
+                machine.execute();
+                let out_tb_data = {
+                    let mut out_tb_data = machine.temp_buffer.clone();
+                    let pack0_pos = tb_pos + INT_STACK_LEN + tc.bits_bits + 1 + 3;
+                    // set pack: R0, R1.
+                    for bit in 0..wlen {
+                        let pos = pack0_pos + 3 * bit;
+                        out_tb_data[pos >> 5] &= !(1 << (pos & 31));
+                        let pos = pack0_pos + 3 * bit + 1;
+                        out_tb_data[pos >> 5] &= !(1 << (pos & 31));
+                    }
+                    out_tb_data
+                };
+                assert_eq!(0, machine.mem_address_pos, "{} {}", tb_pos, i);
+                assert_eq!(
+                    u64::try_from(tb_pos).unwrap(),
+                    machine.temp_buffer_pos,
+                    "{} {}",
+                    tb_pos,
+                    i
+                );
+                println!(
+                    "CC: {:x} {}",
+                    u128::MAX ^ bitmask128(wlen),
+                    u128_from_vec32(&machine.mem_address)
+                );
+                assert_eq!(
+                    0,
+                    (u128::MAX ^ bitmask128(wlen)) & u128_from_vec32(&machine.mem_address),
+                    "{} {}",
+                    tb_pos,
+                    i
+                );
+                let exp_tb = blabla_tb_data(
+                    tb_pos,
+                    tc.bits_bits,
+                    tc.exp_flags,
+                    0,
+                    0,
+                    tc.exp_pc,
+                    tc.exp_sp,
+                    0,
+                );
+                assert_eq!(DataEq(&exp_tb), DataEq(&out_tb_data), "{} {}", tb_pos, i);
+                for (j, (addr, exp_value)) in tc.exp_mem_reads.into_iter().enumerate() {
+                    let value = machine_read_mem_cell(&machine, tc.bits_bits, addr);
+                    assert_eq!(exp_value, value, "{} {}: {}", tb_pos, i, j);
+                }
             }
         }
     }
