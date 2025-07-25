@@ -1416,7 +1416,13 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.l("opc_0_1");
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_0_ld"), loc.t("opc_1_xor")));
+    //
     loc.l("opc_0_ld");
+    loc.b.call_01("blabla_back_to_stack_top_p2", MINF_MR);
+    loc.i(MINF_TBRF);
+    forward_to_one(&mut loc.b, true);
+    loc.i((MINF_TBRF, loc.t("store")));
+    //
     loc.l("opc_1_xor");
     loc.l("opc_2_3_adcsbc");
     loc.i(MINF_TBRW0);
@@ -1474,6 +1480,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     ));
     loc.l("opc_14_15_clc_sec");
     loc.l("opc_16_17_stop");
+    //
     loc.l("store");
     // clear mem_address lower bits_bits bits
     loc.l("mamloop");
