@@ -1424,12 +1424,27 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_TBRF, loc.t("store")));
     //
     loc.l("opc_1_xor");
+    // set xor in MA
+    loc.i(MINF_MARW1);
+    //
+    loc.l("and_or_xor");
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, false);
+    andorxor_2pack(&mut loc.b);
+    loc.i((MINF_MR, loc.t("before_store_1p")));
+    //
     loc.l("opc_2_3_adcsbc");
     loc.i(MINF_TBRW0);
     loc.l("opc_4_7");
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_4_5_andor"), loc.t("opc_6_7_mov")));
     loc.l("opc_4_5_andor");
+    loc.i(MINF_MARW0);
+    loc.i(MINF_MARF);
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_MARW0, MINF_MARW1));
+    loc.i(MINF_MAB);
+    loc.i((MINF_TBB, loc.t("and_or_xor")));
     loc.l("opc_6_7_mov");
     loc.l("opc_8_f");
     loc.i(MINF_TBRW0);
@@ -1481,6 +1496,10 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.l("opc_14_15_clc_sec");
     loc.l("opc_16_17_stop");
     //
+    loc.l("before_store_1p");
+    loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
+    loc.i(MINF_TBRF);
+    forward_to_one(&mut loc.b, true);
     loc.l("store");
     // clear mem_address lower bits_bits bits
     loc.l("mamloop");
@@ -2596,7 +2615,7 @@ mod tests {
             andorxor_2pack(builder);
             builder.i(MINF_STOP);
         });
-        for op in 0..3u32 {
+        for op in 0..4u32 {
             let bits = 5;
             for av in 0..1 << bits {
                 for bv in 0..1 << bits {
