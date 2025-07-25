@@ -2715,7 +2715,6 @@ mod tests {
         struct TestCase {
             bits_bits: usize,
             flags: u8,
-            opcode: u8,
             pc: u128,
             sp: u128, // stack pointer
             mem_writes: Vec<(u128, u128)>,
@@ -2726,10 +2725,10 @@ mod tests {
         }
         for tb_pos in [0usize, 5, 15] {
             for (i, tc) in [
+                // opcode 0: LD
                 TestCase {
                     bits_bits: 5,
                     flags: 0,
-                    opcode: 0,
                     pc: 0,
                     sp: 0xffffffff,
                     mem_writes: vec![
@@ -2747,7 +2746,6 @@ mod tests {
                 TestCase {
                     bits_bits: 5,
                     flags: 3,
-                    opcode: 0,
                     pc: 0,
                     sp: 0xffffffff,
                     mem_writes: vec![
@@ -2765,7 +2763,6 @@ mod tests {
                 TestCase {
                     bits_bits: 5,
                     flags: 0,
-                    opcode: 0,
                     pc: 0,
                     sp: 0xffffffff,
                     mem_writes: vec![
@@ -2779,6 +2776,54 @@ mod tests {
                     exp_pc: 3,
                     exp_sp: 0xffffffff,
                     exp_mem_reads: vec![(484921, 0), (8405103, 0)],
+                },
+                // opcode 1: XOR
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xda1), (2, 0xda460b), (5, 0x39e60d6)],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(2, 0x34426dd), (5, 0x39e60d6)],
+                },
+                // opcode 4: AND
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xda4), (2, 0xda460b), (5, 0x39e60d6)],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(2, 0x9a4002), (5, 0x39e60d6)],
+                },
+                // opcode 4: AND
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xda4), (2, 0x101), (5, 0x39e60d6)],
+                    exp_flags: 2,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(2, 0), (5, 0x39e60d6)],
+                },
+                // opcode 5: OR
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xda5), (2, 0xda460b), (5, 0x39e60d6)],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(2, 0x3de66df), (5, 0x39e60d6)],
                 },
             ]
             .into_iter()
@@ -2795,7 +2840,7 @@ mod tests {
                     9505021027,
                     tc.pc,
                     tc.sp,
-                    tc.opcode,
+                    0,
                 );
                 for (addr, value) in tc.mem_writes {
                     machine_write_mem_cell(&mut machine, tc.bits_bits, addr, value);
@@ -2821,11 +2866,6 @@ mod tests {
                     "{} {}",
                     tb_pos,
                     i
-                );
-                println!(
-                    "CC: {:x} {}",
-                    u128::MAX ^ bitmask128(wlen),
-                    u128_from_vec32(&machine.mem_address)
                 );
                 assert_eq!(
                     0,
