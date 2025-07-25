@@ -870,7 +870,7 @@ pub fn sbc_pack<IntoRel>(
 // 7: MOV [imm1],imm0
 // 8: PUSH [imm]; load stack position (current address) to [imm]
 // 9: JUMP [imm]
-// 10: POP [imm]
+// 10: POP [imm]; special case for indirect handling: no load indirect!
 // 11: PUSH imm
 // 12: BCC imm  # if no carry
 // 13: BNE imm  # if not zero
