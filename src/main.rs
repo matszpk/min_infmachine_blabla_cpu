@@ -1532,8 +1532,25 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBB);
     loc.i(MINF_MARW0);
     loc.i((MINF_TBRW0, MINF_TBRW1));
+    loc.l("after_setz");
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.l("clr_memaddr_loop");
+    loc.i(MINF_MARW0);
+    loc.i(MINF_MARF);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_MARW0);
+    loc.i(MINF_TBRF);
+    loc.i((MINF_MARF, loc.t("clr_memaddr_loop"), 1isize));
+    loc.l("clr_memaddr_loop_end");
+    to_start(&mut loc.b, false);
+    skip_pack_backward(&mut loc.b, true, 2, false, true);
+    //
     loc.i(MINF_TBB);
     loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.l("endx");
     // skip 1 before flags
     loc.i(MINF_TBB);
     back_to_one(&mut loc.b, true);
@@ -2659,6 +2676,58 @@ mod tests {
                         bv
                     );
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn test_blabla_cpu_step() {
+        let machine = gen_machine(|builder| {
+            add_blabla_to_pack1(builder, 0);
+            add_blabla_back_to_stack_top(builder, 0);
+            add_blabla_back_to_stack_top_p2(builder, 0);
+            add_blabla_back_to_stack_top_p2(builder, 1);
+            add_blabla_swap_pack(builder);
+            add_blabla_load_arg(builder);
+            add_blabla_load_indirect(builder);
+            blabla_init(builder);
+            builder.l("main_loop");
+            blabla_cpu_step(builder);
+            builder.i(MINF_STOP);
+        });
+        struct TestCase {
+            bits_bits: usize,
+            flags: usize,
+            pc: u128,
+            sp: u128, // stack pointer
+            mem_writes: Vec<(u128, u128)>,
+            exp_flags: u8,
+            exp_pc: u128,
+            exp_sp: u128, // stack pointer
+            exp_mem_reads: Vec<(u128, u128)>,
+        }
+        for tb_pos in [0usize, 5, 15] {
+            for (i, tc) in [TestCase {
+                bits_bits: 5,
+                flags: 0,
+                pc: 0,
+                sp: 0xffffffff,
+                mem_writes: vec![
+                    (0, 0xda0),
+                    (8, 484921),
+                    (20, 8405103),
+                    (4 * 484921, 84949210),
+                    (4 * 8405103, 1945059105),
+                ],
+                exp_flags: 0,
+                exp_pc: 3,
+                exp_sp: 0xffffffff,
+                exp_mem_reads: vec![(4 * 484921, 1945059105)],
+            }]
+            .into_iter()
+            .enumerate()
+            {
+                let wlen = 1 << tc.bits_bits;
             }
         }
     }
