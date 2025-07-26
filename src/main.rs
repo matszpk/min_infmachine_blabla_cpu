@@ -1601,7 +1601,32 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.l("opc_10_11");
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_10_ror"), loc.t("opc_11_ldsp")));
+    //
     loc.l("opc_10_ror");
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.l("ror_carry0");
+    loc.i(MINF_TBRF);
+    // store carry
+    loc.i((MINF_MARW0, MINF_MARW1));
+    loc.i(MINF_TBRF);
+    skip_pack_forward(&mut loc.b, true, 2, true, true);
+    loc.l("ror_start");
+    ror_2pack(&mut loc.b);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_MAR);
+    loc.l("ror_carry_back");
+    // store carry
+    loc.i((MINF_TBRW0, MINF_TBRW1));
+    loc.i(MINF_TBB);
+    loc.l("ror_at_bits_bits");
+    loc.i(MINF_TBB);
+    back_to_one(&mut loc.b, true);
+    loc.i((MINF_TBRF, loc.t("store")));
+    //
     loc.l("opc_11_ldsp");
     loc.l("opc_12_13");
     loc.i(MINF_TBRW0);
@@ -3182,6 +3207,62 @@ mod tests {
                     exp_pc: 455212,
                     exp_sp: 0xffffffff,
                     exp_mem_reads: vec![(3, 455212)],
+                },
+                // opcode 16: ROR
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xe0f), (6, 9454077)],
+                    exp_flags: 1,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(6, 4727038)],
+                },
+                TestCase {
+                    bits_bits: 5,
+                    flags: 1,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xe0f), (6, 9454077)],
+                    exp_flags: 1,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(6, 4727038 | (1 << 31))],
+                },
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xe0f), (6, 58569516)],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(6, 29284758)],
+                },
+                TestCase {
+                    bits_bits: 5,
+                    flags: 1,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xe0f), (6, 58569516)],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(6, 29284758 | (1 << 31))],
+                },
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xe0f), (6, 1)],
+                    exp_flags: 3,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(6, 0)],
                 },
                 // opcode 20: CLC
                 TestCase {
