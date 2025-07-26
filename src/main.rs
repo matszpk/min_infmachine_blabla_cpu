@@ -1632,6 +1632,40 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_12_wlen"), loc.t("opc_13_ret")));
     loc.l("opc_12_wlen");
+    //
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.l("wlen_l1");
+    back_to_one(&mut loc.b, true);
+    loc.i(MINF_TBRF);
+    loc.l("wlen_bb_loop");
+    loc.i(MINF_TBRF);
+    loc.i((MINF_MARF, MINF_MR, loc.t("wlen_bb_loop"), 1isize));
+    loc.l("wlen_l2");
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.l("wlen_main_loop");
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRW0);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_MAB);
+    loc.i((MINF_TBRF, 1isize, loc.t("wlen_main_loop")));
+    loc.l("wlen_l3");
+    loc.i(MINF_TBRF);
+    loc.i((MINF_TBRW1, loc.t("wlen_main2_cont")));
+    loc.l("wlen_main2_loop");
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRW0);
+    loc.l("wlen_main2_cont");
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.i((MINF_MR, loc.t("wlen_main2_loop"), loc.t("before_store_1p")));
+    //
     loc.l("opc_13_ret");
     loc.l("opc_14_17");
     loc.i(MINF_TBRW0);
@@ -3263,6 +3297,29 @@ mod tests {
                     exp_pc: 3,
                     exp_sp: 0xffffffff,
                     exp_mem_reads: vec![(6, 0)],
+                },
+                // opcode 18: WLEN
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xe2f), (6, 485959921)],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(6, 32)],
+                },
+                TestCase {
+                    bits_bits: 4,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xe2f), (6, 9921)],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(6, 16)],
                 },
                 // opcode 20: CLC
                 TestCase {
