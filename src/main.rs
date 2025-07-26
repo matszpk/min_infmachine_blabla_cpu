@@ -1543,7 +1543,22 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_8_push"), loc.t("opc_9_jmp")));
     loc.l("opc_8_push");
+    //
     loc.l("opc_9_jmp");
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, false);
+    loc.l("jmp_to_memaddr");
+    to_memaddr_pack(&mut loc.b, 2, 0);
+    to_start(&mut loc.b, false);
+    loc.l("jmp_from_memaddr");
+    from_memaddr_pack(&mut loc.b, 2, 0);
+    to_start(&mut loc.b, false);
+    loc.l("jmp_back");
+    skip_pack_backward(&mut loc.b, true, 2, false, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    loc.i(MINF_TBB);
+    loc.i((MINF_TBB, loc.t("endx2")));
+    //
     loc.l("opc_a_b");
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_a_pop"), loc.t("opc_b_push")));
@@ -3098,6 +3113,18 @@ mod tests {
                     exp_pc: 5,
                     exp_sp: 0xffffffff,
                     exp_mem_reads: vec![(5, 0b10001101)],
+                },
+                // opcode 9: JMP [imm]
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xb9), (3, 455212)],
+                    exp_flags: 0,
+                    exp_pc: 455212,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(3, 455212)],
                 },
                 // opcode 20: CLC
                 TestCase {
