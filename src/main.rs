@@ -1628,6 +1628,33 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_TBRF, loc.t("store")));
     //
     loc.l("opc_11_ldsp");
+    //
+    loc.l("ldsp_back_and_move_loop");
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_MARF);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBR);
+    loc.i((MINF_MARF, MINF_TBRF, loc.t("ldsp_back_and_move_loop"), 1isize));
+    loc.l("ldsp_l1");
+    to_memaddr_pack(&mut loc.b, 2, 1);
+    loc.i(MINF_MAB);
+    loc.l("ldsp_l2");
+    // to end of R0,R1 pack
+    skip_pack_backward(&mut loc.b, true, 2, false, true);
+    loc.l("ldsp_from_ma_loop");
+    loc.i(MINF_TBB);
+    loc.i(MINF_MARW0);
+    loc.i((MINF_TBRW0, MINF_TBRW1));
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBR);
+    loc.i((MINF_MAB, MINF_TBRF, loc.t("ldsp_from_ma_loop"), 1isize));
+    loc.l("ldsp_l3");
+    to_start(&mut loc.b, false);
+    skip_pack_forward(&mut loc.b, true, 2, false, false);
+    loc.i((MINF_MR, loc.t("before_store_1p")));
+    //
     loc.l("opc_12_13");
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_12_wlen"), loc.t("opc_13_ret")));
@@ -3297,6 +3324,18 @@ mod tests {
                     exp_pc: 3,
                     exp_sp: 0xffffffff,
                     exp_mem_reads: vec![(6, 0)],
+                },
+                // opcode 17: LDSP
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xde349490,
+                    mem_writes: vec![(0, 0xe1f), (6, 485959921)],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xde349490,
+                    exp_mem_reads: vec![(6, 0xde349490)],
                 },
                 // opcode 18: WLEN
                 TestCase {
