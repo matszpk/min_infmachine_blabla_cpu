@@ -1517,6 +1517,10 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_MAB);
     loc.i((MINF_TBB, loc.t("and_or_xor")));
     loc.l("opc_6_7_mov");
+    loc.i(MINF_TBRW0);
+    // opc_0_ld because mov [imm0],imm1 is same except indirect addressing
+    loc.i((MINF_TBB, loc.t("opc_0_ld"), loc.t("opc_7_mov")));
+    loc.l("opc_7_mov");
     loc.l("opc_8_f");
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_8_b"), loc.t("opc_c_f")));
@@ -3004,6 +3008,18 @@ mod tests {
                     exp_pc: 3,
                     exp_sp: 0xffffffff,
                     exp_mem_reads: vec![(2, 0x3de66df), (5, 0x39e60d6)],
+                },
+                // opcode 6: MOV [imm0],[imm1]
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xda6), (2, 0xda460b), (5, 0x39e60d6)],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(2, 0x39e60d6), (5, 0x39e60d6)],
                 },
             ]
             .into_iter()
