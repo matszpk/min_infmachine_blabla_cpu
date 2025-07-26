@@ -2873,6 +2873,30 @@ mod tests {
                     exp_sp: 0xffffffff,
                     exp_mem_reads: vec![(2, 0x34426dd), (5, 0x39e60d6)],
                 },
+                // other PC
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 4,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xda10000), (2, 0xda460b), (5, 0x39e60d6)],
+                    exp_flags: 0,
+                    exp_pc: 7,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(2, 0x34426dd), (5, 0x39e60d6)],
+                },
+                // other PC
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 128 + 4,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(16, 0xda10000), (2, 0xda460b), (5, 0x39e60d6)],
+                    exp_flags: 0,
+                    exp_pc: 128 + 7,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(2, 0x34426dd), (5, 0x39e60d6)],
+                },
                 // opcode 2: ADC
                 TestCase {
                     bits_bits: 5,
