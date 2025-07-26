@@ -1587,8 +1587,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBB);
     loc.i(MINF_TBB);
     loc.i(MINF_MARW0);
-    loc.i((MINF_TBRW0, MINF_TBRW1));
-    loc.i((MINF_TBB, loc.t("endx")));
+    loc.i((MINF_TBRW0, MINF_TBRW1, loc.t("endx2")));
     //
     loc.l("before_store_1p");
     loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
@@ -1643,6 +1642,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     //
     loc.i(MINF_TBB);
     loc.i(MINF_TBB);
+    loc.l("endx2");
     loc.i(MINF_TBB);
     loc.l("endx");
     // skip 1 before flags
