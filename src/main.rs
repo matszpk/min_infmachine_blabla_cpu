@@ -1575,11 +1575,8 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.l("opc_13_ret");
     loc.l("opc_14_17");
     loc.i(MINF_TBRW0);
-    loc.i((
-        MINF_TBB,
-        loc.t("opc_14_15_clc_sec"),
-        loc.t("opc_16_17_stop"),
-    ));
+    // 0x16 and 0x17 are STOP.
+    loc.i((MINF_TBB, MINF_STOP, loc.t("opc_14_15_clc_sec"), 1isize));
     loc.l("opc_14_15_clc_sec");
     loc.i(MINF_TBRW0);
     loc.i((MINF_MARW0, MINF_MARW1));
@@ -1592,7 +1589,6 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_MARW0);
     loc.i((MINF_TBRW0, MINF_TBRW1));
     loc.i((MINF_TBB, loc.t("endx")));
-    loc.l("opc_16_17_stop");
     //
     loc.l("before_store_1p");
     loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
