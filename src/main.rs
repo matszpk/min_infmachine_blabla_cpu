@@ -1581,6 +1581,17 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
         loc.t("opc_16_17_stop"),
     ));
     loc.l("opc_14_15_clc_sec");
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_MARW0, MINF_MARW1));
+    loc.i(MINF_TBB);
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    loc.l("clcsec_l1");
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_MARW0);
+    loc.i((MINF_TBRW0, MINF_TBRW1));
+    loc.i((MINF_TBB, loc.t("endx")));
     loc.l("opc_16_17_stop");
     //
     loc.l("before_store_1p");
@@ -3091,6 +3102,74 @@ mod tests {
                     exp_pc: 5,
                     exp_sp: 0xffffffff,
                     exp_mem_reads: vec![(5, 0b10001101)],
+                },
+                // opcode 20: CLC
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0x4f)],
+                    exp_flags: 0,
+                    exp_pc: 2,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                TestCase {
+                    bits_bits: 5,
+                    flags: 1,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0x4f)],
+                    exp_flags: 0,
+                    exp_pc: 2,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                TestCase {
+                    bits_bits: 5,
+                    flags: 3,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0x4f)],
+                    exp_flags: 2,
+                    exp_pc: 2,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                // opcode 21: SEC
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0x5f)],
+                    exp_flags: 1,
+                    exp_pc: 2,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                TestCase {
+                    bits_bits: 5,
+                    flags: 2,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0x5f)],
+                    exp_flags: 3,
+                    exp_pc: 2,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                TestCase {
+                    bits_bits: 5,
+                    flags: 1,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0x5f)],
+                    exp_flags: 1,
+                    exp_pc: 2,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
                 },
             ]
             .into_iter()
