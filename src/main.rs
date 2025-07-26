@@ -1311,6 +1311,7 @@ pub fn add_blabla_load_indirect(builder: &mut MIStdSVHBuilder) {
         loc.l("l3");
         // to swap
         loc.b.call_01("blabla_swap_pack", MINF_MR);
+        loc.l("l4");
         load_no_pack(&mut loc.b, false, false, 2, 0);
         //
         loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
@@ -1521,6 +1522,8 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     // opc_0_ld because mov [imm0],imm1 is same except indirect addressing
     loc.i((MINF_TBB, loc.t("opc_0_ld"), loc.t("opc_7_mov")));
     loc.l("opc_7_mov");
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, false);
     loc.l("opc_8_f");
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_8_b"), loc.t("opc_c_f")));
@@ -1706,7 +1709,7 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
             .routine_handler("blabla_swap_pack")
             .borrow()
             .label_count()
-            <= 4
+            <= 2
     );
 }
 
