@@ -174,6 +174,23 @@ pub fn rotl_fields_pack(b: &mut MIStdSVHBuilder, tb: bool, field_num: usize) {
     l.i((MINF_MR, l.t("loop"), 1isize));
 }
 
+pub fn move_1back_2pack(b: &mut MIStdSVHBuilder, tb: bool) {
+    let mut l = anon_local_labels(b);
+    let drf = minf_drf(tb);
+    let db = minf_db(tb);
+    let dr = minf_dr(tb);
+    let (drw0, drw1) = (minf_drw0(tb), minf_drw1(tb));
+    l.l("loop");
+    l.i(drf);
+    l.i(dr);
+    l.i((db, 1isize, 2usize));
+    l.i((drw0, 2usize));
+    l.i(drw1);
+    l.i(drf);
+    l.i(drf);
+    l.i((MINF_MR, l.t("loop"), 1isize));
+}
+
 // change only needed bits at stop after last processed bit.
 // input_state_num = 1, output_state_num = 2
 fn xxc_fast_pack<IntoRel>(
@@ -1144,7 +1161,7 @@ pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
 }
 
 pub fn add_blabla_swap_pack(builder: &mut MIStdSVHBuilder) {
-    // if routine then number of calls must not be greater than 4 because it uses MA stack.
+    // if routine then number of calls must not be greater than 2 because it uses MA stack.
     builder.add_routine_local("blabla_swap_pack", false, |mut loc, ret| {
         loc.l("start");
         rotl_fields_pack(&mut loc.b, true, 2);
@@ -1215,12 +1232,7 @@ pub fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBR);
     loc.i((MINF_TBB, loc.t("two_args_bit_back"), loc.t("opc_6_7")));
     loc.l("opc_6_7");
-    loc.i(MINF_TBR);
-    loc.i((
-        MINF_MR,
-        loc.t("two_args_bit_back"),
-        loc.t("one_arg_bit_back"),
-    ));
+    loc.i((MINF_MR, loc.t("two_args_bit_back")));
     loc.l("opc_8_f");
     loc.i(MINF_TBB);
     loc.i((MINF_TBB, loc.t("one_arg_bit_back")));
@@ -1520,10 +1532,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.l("opc_6_7_mov");
     loc.i(MINF_TBRW0);
     // opc_0_ld because mov [imm0],imm1 is same except indirect addressing
-    loc.i((MINF_TBB, loc.t("opc_0_ld"), loc.t("opc_7_mov")));
-    loc.l("opc_7_mov");
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
-    skip_pack_backward(&mut loc.b, true, 2, true, false);
+    loc.i((MINF_TBB, loc.t("opc_0_ld")));
     loc.l("opc_8_f");
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_8_b"), loc.t("opc_c_f")));
@@ -2124,7 +2133,7 @@ mod tests {
                 (5, 4u8, Some(0xf427), Some(0x95423)),
                 (5, 5u8, Some(0x8546), Some(0xe113)),
                 (5, 6u8, Some(0x8546), Some(0xb441)),
-                (5, 7u8, Some(0xa5750), None),
+                (5, 7u8, Some(0xa5750), Some(0xc6541)),
                 (5, 8u8, Some(0xa3751), None),
                 (5, 9u8, Some(0xc2751), None),
                 (5, 10u8, Some(0xe431), None),
@@ -2147,7 +2156,7 @@ mod tests {
                 (4, 4u8, Some(0xf427), Some(0x9523)),
                 (4, 5u8, Some(0x8546), Some(0xe113)),
                 (4, 6u8, Some(0x8546), Some(0xb441)),
-                (4, 7u8, Some(0xa5750), None),
+                (4, 7u8, Some(0xa5750), Some(0xc6541)),
                 (4, 8u8, Some(0xa3751), None),
                 (4, 9u8, Some(0xc2751), None),
                 (4, 10u8, Some(0xe431), None),
@@ -3023,6 +3032,18 @@ mod tests {
                     exp_pc: 3,
                     exp_sp: 0xffffffff,
                     exp_mem_reads: vec![(2, 0x39e60d6), (5, 0x39e60d6)],
+                },
+                // opcode 7: MOV [imm1],imm0
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xda7), (5, 0x39e60d6)],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(5, 2)],
                 },
             ]
             .into_iter()
