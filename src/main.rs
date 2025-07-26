@@ -860,6 +860,26 @@ pub fn sbc_pack<IntoRel>(
     );
 }
 
+pub fn ror_2pack(b: &mut MIStdSVHBuilder) {
+    let mut l = anon_local_labels(b);
+    let dr = MINF_TBR;
+    let db = MINF_TBB;
+    let (drw0, drw1) = (MINF_TBRW0, MINF_TBRW1);
+    let er = MINF_MAR;
+    let (erw0, erw1) = (MINF_MARW0, MINF_MARW1);
+    // memaddr[0] - last bit
+    l.l("loop0");
+    l.i(db);
+    l.i(er);
+    l.i((drw0, drw1)); // store to field1
+    l.i(db); // to field0
+    l.i(dr);
+    l.i((erw0, erw1));
+    l.i(db); // previous end
+    l.i(dr);
+    l.i((MINF_MR, l.t("loop0"), 1isize));
+}
+
 // BLABLA CPU:
 // N - length of word (must be power of 2).
 // Registers: R0 (hidden), R1 (hidden), PC, FLAGS (C,Z)
@@ -2800,6 +2820,43 @@ mod tests {
                         bv
                     );
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn test_ror_2pack() {
+        let machine = gen_machine(|builder| {
+            ror_2pack(builder);
+            builder.i(MINF_STOP);
+        });
+        let bits = 5usize;
+        for carry in 0..2 {
+            for av in 0..1 << bits {
+                let mut machine = machine.clone();
+                machine.mem_address = vec![carry];
+                machine.temp_buffer_pos = u64::try_from(1 + 3 * bits - 1).unwrap();
+                machine.temp_buffer = pack_data_1(bits, 1, 2, &[(0, av), (1, 55422)], 1);
+                println!("TC: {} {}", carry, av);
+                machine.execute();
+                assert_eq!(0, machine.mem_address_pos, "{} {}", carry, av);
+                assert_eq!(0, machine.temp_buffer_pos, "{} {}", carry, av);
+                assert_eq!(
+                    DataEq(&vec![u32::try_from(av & 1).unwrap()]),
+                    DataEq(&machine.mem_address),
+                    "{} {}",
+                    carry,
+                    av,
+                );
+                let out = (av >> 1) | u128::from(carry << (bits - 1));
+                let exp_tb = pack_data_1(bits, 1, 2, &[(0, av), (1, out)], 1);
+                assert_eq!(
+                    DataEq(&exp_tb),
+                    DataEq(&machine.temp_buffer),
+                    "{} {}",
+                    carry,
+                    av,
+                );
             }
         }
     }
