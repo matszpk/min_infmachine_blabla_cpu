@@ -877,7 +877,7 @@ pub fn sbc_pack<IntoRel>(
 // If sign=1 then offset is negative: -value-1.
 //
 // version 3:
-// 0: LD [[imm0]],[[imm1]]
+// 0: MOV [[imm0]],[[imm1]]
 // 1: XOR [imm0],[imm1]
 // 2: ADC [imm0],[imm1]
 // 3: SBC [imm0],[imm1]
@@ -1413,7 +1413,7 @@ pub fn blabla_load_instr_indirects(builder: &mut MIStdSVHBuilder) {
 pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_execute_instr");
     loc.l("start");
-    // if LD then mem_address=[arg0], R1=[[arg1]]
+    // if MOV [[imm]],[[imm]] then mem_address=[arg0], R1=[[arg1]]
     // if 2-argument instruction then mem_address=arg0, R1=[arg1]
     // if 1-argument instruction then mem_address=arg0, R0=[arg0]
     // if MOV [imm1],imm0 then mem_address=arg1, R0=[arg1], R1=arg0
@@ -1431,9 +1431,9 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_TBB, loc.t("opc_0_1"), loc.t("opc_2_3_adcsbc")));
     loc.l("opc_0_1");
     loc.i(MINF_TBRW0);
-    loc.i((MINF_TBB, loc.t("opc_0_ld"), loc.t("opc_1_xor")));
+    loc.i((MINF_TBB, loc.t("opc_0_movind"), loc.t("opc_1_xor")));
     //
-    loc.l("opc_0_ld");
+    loc.l("opc_0_movind");
     loc.b.call_01("blabla_back_to_stack_top_p2", MINF_MR);
     loc.i(MINF_TBRF);
     forward_to_one(&mut loc.b, true);
@@ -1531,8 +1531,8 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_TBB, loc.t("and_or_xor")));
     loc.l("opc_6_7_mov");
     loc.i(MINF_TBRW0);
-    // opc_0_ld because mov [imm0],imm1 is same except indirect addressing
-    loc.i((MINF_TBB, loc.t("opc_0_ld")));
+    // opc_0_movind because mov [imm0],imm1 is same except indirect addressing
+    loc.i((MINF_TBB, loc.t("opc_0_movind")));
     loc.l("opc_8_f");
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_8_b"), loc.t("opc_c_f")));
@@ -2809,7 +2809,7 @@ mod tests {
         }
         for tb_pos in [0usize, 5, 15] {
             for (i, tc) in [
-                // opcode 0: LD
+                // opcode 0: MOV [[imm]],[[imm]]
                 TestCase {
                     bits_bits: 5,
                     flags: 0,
