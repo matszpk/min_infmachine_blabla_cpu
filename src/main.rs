@@ -3045,6 +3045,29 @@ mod tests {
                     exp_sp: 0xffffffff,
                     exp_mem_reads: vec![(5, 2)],
                 },
+                // opcode 7: MOV [imm1],imm0
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xd87), (5, 0x39e60d6)],
+                    exp_flags: 2,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(5, 0)],
+                },
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xda157), (5, 0x39e60d6)],
+                    exp_flags: 0,
+                    exp_pc: 5,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(5, 0b10001101)],
+                },
             ]
             .into_iter()
             .enumerate()
