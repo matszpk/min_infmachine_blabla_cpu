@@ -617,6 +617,24 @@ pub fn to_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) 
     l.l("end");
 }
 
+pub fn to_memaddr_neg_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) {
+    let mut l = anon_local_labels(b);
+    let drf = MINF_TBRF;
+    assert!(field < field_num);
+    l.l("loop0");
+    for _ in 0..field {
+        l.i(drf);
+    }
+    l.i(drf);
+    l.i((MINF_MARW1, MINF_MARW0));
+    for _ in field + 1..field_num {
+        l.i(drf);
+    }
+    l.i(drf);
+    l.i((MINF_MARF, l.t("loop0"), 1isize));
+    l.l("end");
+}
+
 pub fn from_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) {
     let mut l = anon_local_labels(b);
     let drf = MINF_TBRF;
@@ -1588,6 +1606,108 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_c_d_bccbne"), loc.t("opc_e_call")));
     loc.l("opc_c_d_bccbne");
+    loc.i(MINF_TBRW0);
+    loc.i((MINF_TBB, loc.t("opc_c_bcc"), loc.t("opc_d_bne")));
+    //
+    loc.l("opc_c_bcc");
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBR);
+    loc.i((MINF_TBRF, MINF_MR, 1isize, loc.t("endx2")));
+    loc.l("bcc_chpc");
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    // in R0,R1 pack
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    // read first bit
+    loc.i((MINF_TBRF, loc.t("bcc_noneg"), loc.t("bcc_neg")));
+    // copy all to memaddr
+    loc.l("bcc_noneg");
+    to_memaddr_pack(&mut loc.b, 2, 1);
+    loc.i((MINF_MARW0, loc.t("bcc_l1")));
+    loc.l("bcc_neg");
+    to_memaddr_neg_pack(&mut loc.b, 2, 1);
+    loc.i(MINF_MARW1);
+    loc.l("bcc_l1");
+    to_start(&mut loc.b, false);
+    //
+    loc.i(MinInfBInstrSV::new_01_rsv(
+        MINF_MR,
+        (loc.t("bcc_add_rel_loop"), 0, 2usize),
+    ));
+    loc.switch(2);
+    loc.l("bcc_add_rel_loop");
+    loc.i(MINF_MARF); // read IMM
+    let bcc_add_rel_loop_s4 = loc.t("bcc_add_rel_loop_s4");
+    loc.i(MinInfBInstrSV::new([
+        (
+            MINF_TBR,
+            (&bcc_add_rel_loop_s4, 0, 4usize),
+            (&bcc_add_rel_loop_s4, 2, 4usize),
+        ),
+        (
+            MINF_TBR,
+            (&bcc_add_rel_loop_s4, 1, 4usize),
+            (&bcc_add_rel_loop_s4, 3, 4usize),
+        ),
+    ])); // read PC
+    loc.switch(4);
+    loc.l("bcc_add_rel_loop_s4");
+    let bcc_add_rel_loop_s2 = loc.t("bcc_add_rel_loop_s2");
+    loc.i(MinInfBInstrSV::new([
+        (
+            MINF_TBRW0,
+            MINF_TBRW1,
+            (&bcc_add_rel_loop_s2, 0, 2usize),
+            (&bcc_add_rel_loop_s2, 0, 2usize),
+        ),
+        (
+            MINF_TBRW1,
+            MINF_TBRW0,
+            (&bcc_add_rel_loop_s2, 0, 2usize),
+            (&bcc_add_rel_loop_s2, 1, 2usize),
+        ),
+        (
+            MINF_TBRW1,
+            MINF_TBRW0,
+            (&bcc_add_rel_loop_s2, 0, 2usize),
+            (&bcc_add_rel_loop_s2, 1, 2usize),
+        ),
+        (
+            MINF_TBRW0,
+            MINF_TBRW1,
+            (&bcc_add_rel_loop_s2, 1, 2usize),
+            (&bcc_add_rel_loop_s2, 1, 2usize),
+        ),
+    ]));
+    loc.switch(2);
+    loc.l("bcc_add_rel_loop_s2");
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.i(MinInfBInstrSV::new([
+        (
+            MINF_MR,
+            (loc.t("bcc_add_rel_loop"), 0, 2usize),
+            (loc.t("bcc_add_rel_end"), 0, 1usize),
+        ),
+        (
+            MINF_MR,
+            (loc.t("bcc_add_rel_loop"), 1, 2usize),
+            (loc.t("bcc_add_rel_end"), 0, 1usize),
+        ),
+    ]));
+    loc.switch(1);
+    loc.l("bcc_add_rel_end");
+    // maske
+    to_start(&mut loc.b, false);
+    skip_pack_backward(&mut loc.b, true, 2, false, false);
+    loc.i((MINF_MR, loc.t("before_store_1p")));
+    //
+    loc.l("opc_d_bne");
+    //
     loc.l("opc_e_call");
     loc.l("opc_10_1f");
     loc.i(MINF_TBRW0);
@@ -1635,7 +1755,12 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_MARF);
     loc.i(MINF_TBB);
     loc.i(MINF_TBR);
-    loc.i((MINF_MARF, MINF_TBRF, loc.t("ldsp_back_and_move_loop"), 1isize));
+    loc.i((
+        MINF_MARF,
+        MINF_TBRF,
+        loc.t("ldsp_back_and_move_loop"),
+        1isize,
+    ));
     loc.l("ldsp_l1");
     to_memaddr_pack(&mut loc.b, 2, 1);
     loc.i(MINF_MAB);
