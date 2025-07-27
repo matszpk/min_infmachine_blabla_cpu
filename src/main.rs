@@ -898,6 +898,74 @@ pub fn ror_2pack(b: &mut MIStdSVHBuilder) {
     l.i((MINF_MR, l.t("loop0"), 1isize));
 }
 
+pub fn ma_tb1_adc_2pack(b: &mut MIStdSVHBuilder) {
+    let mut loc = anon_local_labels(b);
+    loc.switch(2);
+    loc.l("add_loop");
+    loc.i(MINF_MARF); // read IMM
+    let add_loop_s4 = loc.t("add_loop_s4");
+    loc.i(MinInfBInstrSV::new([
+        (
+            MINF_TBR,
+            (&add_loop_s4, 0, 4usize),
+            (&add_loop_s4, 2, 4usize),
+        ),
+        (
+            MINF_TBR,
+            (&add_loop_s4, 1, 4usize),
+            (&add_loop_s4, 3, 4usize),
+        ),
+    ])); // read PC
+    loc.switch(4);
+    loc.l("add_loop_s4");
+    let add_loop_s2 = loc.t("add_loop_s2");
+    loc.i(MinInfBInstrSV::new([
+        (
+            MINF_TBRW0,
+            MINF_TBRW1,
+            (&add_loop_s2, 0, 2usize),
+            (&add_loop_s2, 0, 2usize),
+        ),
+        (
+            MINF_TBRW1,
+            MINF_TBRW0,
+            (&add_loop_s2, 0, 2usize),
+            (&add_loop_s2, 1, 2usize),
+        ),
+        (
+            MINF_TBRW1,
+            MINF_TBRW0,
+            (&add_loop_s2, 0, 2usize),
+            (&add_loop_s2, 1, 2usize),
+        ),
+        (
+            MINF_TBRW0,
+            MINF_TBRW1,
+            (&add_loop_s2, 1, 2usize),
+            (&add_loop_s2, 1, 2usize),
+        ),
+    ]));
+    loc.switch(2);
+    loc.l("add_loop_s2");
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.i(MinInfBInstrSV::new([
+        (
+            MINF_MR,
+            (loc.t("add_loop"), 0, 2usize),
+            (loc.t("add_end"), 0, 1usize),
+        ),
+        (
+            MINF_MR,
+            (loc.t("add_loop"), 1, 2usize),
+            (loc.t("add_end"), 0, 1usize),
+        ),
+    ]));
+    loc.switch(1);
+    loc.l("add_end");
+}
+
 // BLABLA CPU:
 // N - length of word (must be power of 2).
 // Registers: R0 (hidden), R1 (hidden), PC, FLAGS (C,Z)
@@ -1636,72 +1704,9 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     //
     loc.i(MinInfBInstrSV::new_01_rsv(
         MINF_MR,
-        (loc.t("bcc_add_rel_loop"), 0, 2usize),
+        (next_start(), 0, 2usize),
     ));
-    loc.switch(2);
-    loc.l("bcc_add_rel_loop");
-    loc.i(MINF_MARF); // read IMM
-    let bcc_add_rel_loop_s4 = loc.t("bcc_add_rel_loop_s4");
-    loc.i(MinInfBInstrSV::new([
-        (
-            MINF_TBR,
-            (&bcc_add_rel_loop_s4, 0, 4usize),
-            (&bcc_add_rel_loop_s4, 2, 4usize),
-        ),
-        (
-            MINF_TBR,
-            (&bcc_add_rel_loop_s4, 1, 4usize),
-            (&bcc_add_rel_loop_s4, 3, 4usize),
-        ),
-    ])); // read PC
-    loc.switch(4);
-    loc.l("bcc_add_rel_loop_s4");
-    let bcc_add_rel_loop_s2 = loc.t("bcc_add_rel_loop_s2");
-    loc.i(MinInfBInstrSV::new([
-        (
-            MINF_TBRW0,
-            MINF_TBRW1,
-            (&bcc_add_rel_loop_s2, 0, 2usize),
-            (&bcc_add_rel_loop_s2, 0, 2usize),
-        ),
-        (
-            MINF_TBRW1,
-            MINF_TBRW0,
-            (&bcc_add_rel_loop_s2, 0, 2usize),
-            (&bcc_add_rel_loop_s2, 1, 2usize),
-        ),
-        (
-            MINF_TBRW1,
-            MINF_TBRW0,
-            (&bcc_add_rel_loop_s2, 0, 2usize),
-            (&bcc_add_rel_loop_s2, 1, 2usize),
-        ),
-        (
-            MINF_TBRW0,
-            MINF_TBRW1,
-            (&bcc_add_rel_loop_s2, 1, 2usize),
-            (&bcc_add_rel_loop_s2, 1, 2usize),
-        ),
-    ]));
-    loc.switch(2);
-    loc.l("bcc_add_rel_loop_s2");
-    loc.i(MINF_TBRF);
-    loc.i(MINF_TBRF);
-    loc.i(MINF_TBRF);
-    loc.i(MinInfBInstrSV::new([
-        (
-            MINF_MR,
-            (loc.t("bcc_add_rel_loop"), 0, 2usize),
-            (loc.t("bcc_add_rel_end"), 0, 1usize),
-        ),
-        (
-            MINF_MR,
-            (loc.t("bcc_add_rel_loop"), 1, 2usize),
-            (loc.t("bcc_add_rel_end"), 0, 1usize),
-        ),
-    ]));
-    loc.switch(1);
-    loc.l("bcc_add_rel_end");
+    ma_tb1_adc_2pack(&mut loc.b);
     // move to start memaddr
     to_start(&mut loc.b, false);
     loc.i((MINF_MR, loc.t("jmp_back")));
