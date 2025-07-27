@@ -1832,6 +1832,50 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_a_pop"), loc.t("opc_b_push")));
     loc.l("opc_a_pop");
+    //
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    loc.l("pop_l1");
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.l("pop_l2");
+    back_to_one(&mut loc.b, true);
+    loc.i(MINF_TBRF);
+    // clear mem_address lower bits_bits bits
+    loc.l("pop_mamloop");
+    loc.i(MINF_MARW0);
+    loc.i(MINF_TBRF);
+    loc.i((MINF_MARF, loc.t("pop_mamloop"), 1isize));
+    loc.l("pop_mamloopend");
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.l("pop_l3");
+    skip_pack_forward(&mut loc.b, true, 2, false, false);
+    loc.i(MinInfBInstrSV::new_01_rsv(
+        MINF_MR,
+        (next_start(), 1, 2usize),
+    ));
+    loc.l("pop_l4");
+    blabla_sp_inc_to_ma(&mut loc.b);
+    to_start(&mut loc.b, false);
+    skip_pack_backward(&mut loc.b, true, 2, false, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, false);
+    loc.l("pop_l5");
+    load_no_pack(&mut loc.b, false, false, 2, 0);
+    skip_pack_forward(&mut loc.b, true, 2, false, false);
+    // generate opcode=7 MOV [imm1],imm0 - call this instruction to finish POP [imm]
+    loc.l("pop_l6");
+    loc.i(MINF_TBRW1);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRW1);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRW1);
+    loc.i(MINF_TBRF);
+    loc.i((MINF_TBRF, "blabla_load_instr_indirects:start"));
+    //
     loc.l("opc_b_push");
     //
     skip_pack_backward(&mut loc.b, true, 2, true, true);
@@ -3797,6 +3841,29 @@ mod tests {
                     exp_pc: 455212,
                     exp_sp: 0xffffffff,
                     exp_mem_reads: vec![(3, 455212)],
+                },
+                // opcode 10: POP [imm]
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xfd9ba01c,
+                    mem_writes: vec![(0, 0xda), (0xfd9ba01d, 389481)],
+                    exp_flags: 0,
+                    exp_pc: 2,
+                    exp_sp: 0xfd9ba01d,
+                    exp_mem_reads: vec![(0xfd9ba01d, 389481), (5, 389481)],
+                },
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xfd9ba01c,
+                    mem_writes: vec![(0, 0xda), (0xfd9ba01d, 0), (5, 389481)],
+                    exp_flags: 2,
+                    exp_pc: 2,
+                    exp_sp: 0xfd9ba01d,
+                    exp_mem_reads: vec![(0xfd9ba01d, 0), (5, 0)],
                 },
                 // opcode 11: PUSH imm
                 TestCase {
