@@ -1687,6 +1687,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.l("bcc_add_rel_loop_s2");
     loc.i(MINF_TBRF);
     loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
     loc.i(MinInfBInstrSV::new([
         (
             MINF_MR,
