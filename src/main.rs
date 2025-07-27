@@ -1474,6 +1474,40 @@ pub fn blabla_sp_to_ma_dec(builder: &mut MIStdSVHBuilder) {
     loc.l("end");
 }
 
+pub fn blabla_sp_inc_to_ma(builder: &mut MIStdSVHBuilder) {
+    let mut loc = anon_local_labels(builder);
+    loc.switch(2);
+    loc.l("loop0");
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBR);
+    loc.i(MinInfBInstrSV::new([
+        (
+            MINF_TBRW0,
+            MINF_TBRW1,
+            (1isize, 0, 2usize),
+            (1isize, 0, 2usize),
+        ),
+        (
+            MINF_TBRW1,
+            MINF_TBRW0,
+            (1isize, 0, 2usize),
+            (1isize, 1, 2usize),
+        ),
+    ]));
+    loc.i(MINF_TBR);
+    loc.i((MINF_MARW0, MINF_MARW1));
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    let end = loc.t("end");
+    let loop0 = loc.t("loop0");
+    loc.i(MinInfBInstrSV::new([
+        (MINF_MARF, (&loop0, 0, 2usize), (&end, 0, 1usize)),
+        (MINF_MARF, (&loop0, 1, 2usize), (&end, 0, 1usize)),
+    ]));
+    loc.switch(1);
+    loc.l("end");
+}
+
 pub fn blabla_load_instr_indirects(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_load_instr_indirects");
     loc.l("start");
@@ -3226,6 +3260,34 @@ mod tests {
                 av,
             );
             let out = (32 + av - 1) & 31;
+            let exp_tb = pack_data_1(bits, 1, 2, &[(0, 5723), (1, out)], 1);
+            assert_eq!(DataEq(&exp_tb), DataEq(&machine.temp_buffer), "{}", av,);
+        }
+    }
+
+    #[test]
+    fn test_blabla_sp_inc_to_ma() {
+        let machine = gen_machine(|builder| {
+            blabla_sp_inc_to_ma(builder);
+            builder.i(MINF_STOP);
+        });
+        let bits = 5usize;
+        for av in 0..1 << bits {
+            let mut machine = machine.clone();
+            machine.temp_buffer_pos = 1;
+            machine.temp_buffer = pack_data_1(bits, 1, 2, &[(0, 5723), (1, av)], 1);
+            machine.set_state_u64(1);
+            machine.execute();
+            assert_eq!(5, machine.mem_address_pos, "{}", av);
+            let exp_tb_pos = u64::try_from(3 * bits + 1).unwrap();
+            assert_eq!(exp_tb_pos, machine.temp_buffer_pos, "{}", av);
+            let out = (av + 1) & 31;
+            assert_eq!(
+                DataEq(&vec![u32::try_from(out).unwrap()]),
+                DataEq(&machine.mem_address),
+                "{}",
+                av,
+            );
             let exp_tb = pack_data_1(bits, 1, 2, &[(0, 5723), (1, out)], 1);
             assert_eq!(DataEq(&exp_tb), DataEq(&machine.temp_buffer), "{}", av,);
         }
