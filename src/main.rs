@@ -898,7 +898,7 @@ pub fn ror_2pack(b: &mut MIStdSVHBuilder) {
     l.i((MINF_MR, l.t("loop0"), 1isize));
 }
 
-pub fn ma_tb1_adc_2pack(b: &mut MIStdSVHBuilder) {
+pub fn ma_tb0_adc_2pack(b: &mut MIStdSVHBuilder) {
     let mut loc = anon_local_labels(b);
     loc.switch(2);
     loc.l("add_loop");
@@ -1706,7 +1706,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
         MINF_MR,
         (next_start(), 0, 2usize),
     ));
-    ma_tb1_adc_2pack(&mut loc.b);
+    ma_tb0_adc_2pack(&mut loc.b);
     // move to start memaddr
     to_start(&mut loc.b, false);
     loc.i((MINF_MR, loc.t("jmp_back")));
