@@ -1737,6 +1737,36 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_TBB, loc.t("opc_a_pop"), loc.t("opc_b_push")));
     loc.l("opc_a_pop");
     loc.l("opc_b_push");
+    //
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    loc.l("push_l1");
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.l("push_l2");
+    back_to_one(&mut loc.b, true);
+    loc.i(MINF_TBRF);
+    // clear mem_address lower bits_bits bits
+    loc.l("push_mamloop");
+    loc.i(MINF_MARW0);
+    loc.i(MINF_TBRF);
+    loc.i((MINF_MARF, loc.t("push_mamloop"), 1isize));
+    loc.l("push_mamloopend");
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.l("push_l3");
+    skip_pack_forward(&mut loc.b, true, 2, false, false);
+    loc.i(MinInfBInstrSV::new_01_rsv(
+        MINF_MR,
+        (next_start(), 1, 2usize),
+    ));
+    blabla_sp_to_ma_dec(&mut loc.b);
+    skip_pack_backward(&mut loc.b, true, 2, false, false);
+    loc.i((MINF_TBB, loc.t("opc_0_movind")));
+    //
     loc.l("opc_c_f");
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_c_d_bccbne"), loc.t("opc_e_call")));
@@ -3648,6 +3678,18 @@ mod tests {
                     exp_pc: 455212,
                     exp_sp: 0xffffffff,
                     exp_mem_reads: vec![(3, 455212)],
+                },
+                // opcode 11: PUSH imm
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xfd9ba01c,
+                    mem_writes: vec![(0, 0xbb)],
+                    exp_flags: 0,
+                    exp_pc: 2,
+                    exp_sp: 0xfd9ba01b,
+                    exp_mem_reads: vec![(0xfd9ba01c, 3)],
                 },
                 // opcode 12: BCC imm
                 TestCase {
