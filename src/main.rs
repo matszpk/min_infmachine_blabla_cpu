@@ -1701,10 +1701,9 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     ]));
     loc.switch(1);
     loc.l("bcc_add_rel_end");
-    // maske
+    // move to start memaddr
     to_start(&mut loc.b, false);
-    skip_pack_backward(&mut loc.b, true, 2, false, false);
-    loc.i((MINF_MR, loc.t("before_store_1p")));
+    loc.i((MINF_MR, loc.t("jmp_back")));
     //
     loc.l("opc_d_bne");
     //
