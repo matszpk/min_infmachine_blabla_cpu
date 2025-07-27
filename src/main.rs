@@ -136,6 +136,98 @@ pub fn skip_pack_backward(
     ));
 }
 
+// input_state_num = 1, output_state_num = 1
+pub fn copy_pack(
+    b: &mut MIStdSVHBuilder,
+    tb: bool,
+    revdir: bool,
+    field_num: usize,
+    field_src: usize,
+    field_dest: usize,
+) {
+    let mut l = anon_local_labels(b);
+    let drf = minf_drf(tb);
+    let db = minf_db(tb);
+    let dr = minf_dr(tb);
+    let (drw0, drw1) = (minf_drw0(tb), minf_drw1(tb));
+    assert_ne!(field_src, field_dest);
+    assert!(field_src < field_num);
+    assert!(field_dest < field_num);
+    let mut fno = if revdir { field_num } else { 0 };
+    l.l("loop0");
+    if fno < field_src {
+        for _ in fno..field_src {
+            l.i(drf);
+        }
+    } else if fno > field_src {
+        for _ in field_src..fno {
+            l.i(db);
+        }
+    }
+    fno = field_src;
+    if field_src < field_dest {
+        // use read_forward
+        l.i(drf);
+        fno += 1;
+    } else {
+        l.i(dr);
+    }
+    if fno == field_dest {
+        assert_eq!(field_src + 1, field_dest);
+        l.i((drw0, drw1));
+    } else {
+        let forkl = l.t("fork");
+        if fno < field_dest {
+            l.i(MinInfBInstrSV::new([(
+                drf,
+                (forkl.clone(), 0usize, 2usize),
+                (forkl.clone(), 1usize, 2usize),
+            )]));
+            fno += 1;
+        } else {
+            l.i(MinInfBInstrSV::new([(
+                db,
+                (forkl.clone(), 0usize, 2usize),
+                (forkl.clone(), 1usize, 2usize),
+            )]));
+            fno -= 1;
+        }
+        l.switch(2);
+        l.l("fork");
+        if fno < field_dest {
+            for _ in fno..field_dest {
+                l.i(drf);
+            }
+        } else if fno > field_dest {
+            for _ in field_dest..fno {
+                l.i(db);
+            }
+        }
+        fno = field_dest;
+        let endfork = l.t("endfork");
+        l.i(MinInfBInstrSV::new([
+            (drw0, (endfork.clone(), 0usize, 1usize)),
+            (drw1, (endfork, 0usize, 1usize)),
+        ]));
+        l.switch(1);
+        l.l("endfork");
+    }
+    if revdir {
+        for _ in 0..fno {
+            l.i(db);
+        }
+        l.i(db);
+        l.i((dr, l.t("end"), 1isize)); // read previous end mark
+        l.i((MINF_MR, l.t("loop0"), 1isize));
+    } else {
+        for _ in fno..field_num + 1 {
+            l.i(drf);
+        }
+        l.i((MINF_MR, l.t("loop0"), 1isize));
+    }
+    l.l("end");
+}
+
 // move fields: field[(X+1)%field_num] = field[X]
 pub fn rotl_fields_pack(b: &mut MIStdSVHBuilder, tb: bool, field_num: usize) {
     let mut l = anon_local_labels(b);
@@ -1717,6 +1809,10 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_8_push"), loc.t("opc_9_jmp")));
     loc.l("opc_8_push");
+    //
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    copy_pack(&mut loc.b, true, true, 2, 0, 1);
+    loc.i((MINF_MR, loc.t("push_l1")));
     //
     loc.l("opc_9_jmp");
     skip_pack_backward(&mut loc.b, true, 2, true, true);
@@ -3666,6 +3762,29 @@ mod tests {
                     exp_pc: 5,
                     exp_sp: 0xffffffff,
                     exp_mem_reads: vec![(5, 0b10001101)],
+                },
+                // opcode 8: PUSH [imm]
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xfd9ba01c,
+                    mem_writes: vec![(0, 0xc8), (4, 830301067)],
+                    exp_flags: 0,
+                    exp_pc: 2,
+                    exp_sp: 0xfd9ba01b,
+                    exp_mem_reads: vec![(0xfd9ba01c, 830301067), (4, 830301067)],
+                },
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xfd9ba01c,
+                    mem_writes: vec![(0, 0xc8), (4, 0), (0xfd9ba01c, 830301067)],
+                    exp_flags: 2,
+                    exp_pc: 2,
+                    exp_sp: 0xfd9ba01b,
+                    exp_mem_reads: vec![(0xfd9ba01c, 0), (4, 0)],
                 },
                 // opcode 9: JMP [imm]
                 TestCase {
