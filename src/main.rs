@@ -1440,7 +1440,7 @@ pub fn add_blabla_load_indirect(builder: &mut MIStdSVHBuilder) {
     });
 }
 
-pub fn blabla_sp_to_ma_inc(builder: &mut MIStdSVHBuilder) {
+pub fn blabla_sp_to_ma_dec(builder: &mut MIStdSVHBuilder) {
     let mut loc = anon_local_labels(builder);
     loc.switch(2);
     loc.l("loop0");
@@ -1458,8 +1458,8 @@ pub fn blabla_sp_to_ma_inc(builder: &mut MIStdSVHBuilder) {
         (
             MINF_TBRW1,
             MINF_TBRW0,
-            (1isize, 0, 2usize),
             (1isize, 1, 2usize),
+            (1isize, 0, 2usize),
         ),
     ]));
     loc.i(MINF_TBRF);
@@ -3164,9 +3164,9 @@ mod tests {
     }
 
     #[test]
-    fn test_blabla_sp_to_ma_inc() {
+    fn test_blabla_sp_to_ma_dec() {
         let machine = gen_machine(|builder| {
-            blabla_sp_to_ma_inc(builder);
+            blabla_sp_to_ma_dec(builder);
             builder.i(MINF_STOP);
         });
         let bits = 5usize;
@@ -3185,7 +3185,7 @@ mod tests {
                 "{}",
                 av,
             );
-            let out = (av + 1) & 31;
+            let out = (32 + av - 1) & 31;
             let exp_tb = pack_data_1(bits, 1, 2, &[(0, 5723), (1, out)], 1);
             assert_eq!(DataEq(&exp_tb), DataEq(&machine.temp_buffer), "{}", av,);
         }
