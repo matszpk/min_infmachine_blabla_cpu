@@ -1707,6 +1707,11 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_MR, loc.t("jmp_back")));
     //
     loc.l("opc_d_bne");
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBR);
+    loc.i((MINF_MR, MINF_TBB, loc.t("bcc_chpc"), loc.t("endx2")));
     //
     loc.l("opc_e_call");
     loc.l("opc_10_1f");
@@ -3393,6 +3398,257 @@ mod tests {
                     exp_pc: 455212,
                     exp_sp: 0xffffffff,
                     exp_mem_reads: vec![(3, 455212)],
+                },
+                // opcode 12: BCC imm
+                TestCase {
+                    bits_bits: 5,
+                    flags: 1,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xec)],
+                    exp_flags: 1,
+                    exp_pc: 2,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xec)],
+                    exp_flags: 0,
+                    exp_pc: 5,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                // test relative addition
+                // 4+0
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 2,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0x8c00)],
+                    exp_flags: 0,
+                    exp_pc: 4,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                // 4+1
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 2,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xac00)],
+                    exp_flags: 0,
+                    exp_pc: 5,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                // 4+2
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 2,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xcc00)],
+                    exp_flags: 0,
+                    exp_pc: 6,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                // 5+0
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 3,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0x8c000)],
+                    exp_flags: 0,
+                    exp_pc: 5,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                // 5+1
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 3,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xac000)],
+                    exp_flags: 0,
+                    exp_pc: 6,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                // 5+2
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 3,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xcc000)],
+                    exp_flags: 0,
+                    exp_pc: 7,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                // 5+3
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 3,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xec000)],
+                    exp_flags: 0,
+                    exp_pc: 8,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                // 6+0
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 4,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0x8c0000)],
+                    exp_flags: 0,
+                    exp_pc: 6,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                // 6+1
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 4,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xac0000)],
+                    exp_flags: 0,
+                    exp_pc: 7,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                // 6+2
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 4,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xcc0000)],
+                    exp_flags: 0,
+                    exp_pc: 8,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                // 6+3
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 4,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xec0000)],
+                    exp_flags: 0,
+                    exp_pc: 9,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                // 7+0
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 5,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0x8c00000)],
+                    exp_flags: 0,
+                    exp_pc: 7,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                // 7+1
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 5,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xac00000)],
+                    exp_flags: 0,
+                    exp_pc: 8,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                // 7+2
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 5,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xcc00000)],
+                    exp_flags: 0,
+                    exp_pc: 9,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                // 7+3
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 5,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xec00000)],
+                    exp_flags: 0,
+                    exp_pc: 10,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                // 5-3
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 3,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xdc000)],
+                    exp_flags: 0,
+                    exp_pc: 2,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                // 8-6
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 5,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0x93c00000)],
+                    exp_flags: 0,
+                    exp_pc: 2,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                // opcode 12: BNE imm
+                TestCase {
+                    bits_bits: 5,
+                    flags: 2,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xed)],
+                    exp_flags: 2,
+                    exp_pc: 2,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
+                },
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xffffffff,
+                    mem_writes: vec![(0, 0xed)],
+                    exp_flags: 0,
+                    exp_pc: 5,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![],
                 },
                 // opcode 16: ROR
                 TestCase {
