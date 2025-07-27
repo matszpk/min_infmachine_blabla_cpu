@@ -1771,7 +1771,6 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBRF);
     loc.i((MINF_MARF, loc.t("call_mamloop"), 1isize));
     loc.l("call_mamloopend");
-    to_start(&mut loc.b, false);
     loc.i(MINF_TBRF);
     loc.i(MINF_TBRF);
     loc.i(MINF_TBRF);
@@ -1781,15 +1780,17 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     blabla_sp_to_ma_dec(&mut loc.b);
     loc.l("call_l4");
     skip_pack_backward(&mut loc.b, true, 2, false, false);
-    store_no_pack(&mut loc.b, false, false, 2, 0);
+    to_start(&mut loc.b, false);
     loc.l("call_l5");
+    store_no_pack(&mut loc.b, false, false, 2, 0);
+    loc.l("call_l6");
     skip_pack_backward(&mut loc.b, true, 2, false, true);
     skip_pack_backward(&mut loc.b, true, 2, true, false);
-    loc.l("call_l6");
-    from_memaddr_pack(&mut loc.b, 2, 1);
-    to_start(&mut loc.b, false);
     loc.l("call_l7");
-    to_memaddr_pack(&mut loc.b, 2, 0);
+    to_memaddr_pack(&mut loc.b, 2, 1);
+    to_start(&mut loc.b, false);
+    loc.l("call_l8");
+    from_memaddr_pack(&mut loc.b, 2, 0);
     to_start(&mut loc.b, false);
     loc.i((MINF_MR, loc.t("jmp_back")));
     //
