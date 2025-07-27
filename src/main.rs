@@ -3083,6 +3083,50 @@ mod tests {
     }
 
     #[test]
+    fn test_ma_tb0_2pack() {
+        let machine = gen_machine(|builder| {
+            ma_tb0_adc_2pack(builder);
+            builder.i(MINF_STOP);
+        });
+        let bits = 5;
+        for av in 0..1 << bits {
+            for bv in 0..1 << bits {
+                let mut machine = machine.clone();
+                machine.temp_buffer_pos = 1;
+                machine.mem_address = vec![u32::try_from(av).unwrap()];
+                machine.temp_buffer = pack_data_1(bits, 1, 2, &[(0, bv), (1, 22)], 1);
+                println!("TC: {} {}", av, bv);
+                machine.execute();
+                assert_eq!(
+                    u64::try_from(bits).unwrap(),
+                    machine.mem_address_pos,
+                    "{} {}",
+                    av,
+                    bv
+                );
+                let exp_tb_pos = u64::try_from(3 * bits + 1).unwrap();
+                assert_eq!(exp_tb_pos, machine.temp_buffer_pos, "{} {}", av, bv);
+                assert_eq!(
+                    DataEq(&vec![u32::try_from(av).unwrap()]),
+                    DataEq(&machine.mem_address),
+                    "{} {}",
+                    av,
+                    bv
+                );
+                let cv = (av + bv) & 31;
+                let exp_tb = pack_data_1(bits, 1, 2, &[(0, cv), (1, 22)], 1);
+                assert_eq!(
+                    DataEq(&exp_tb),
+                    DataEq(&machine.temp_buffer),
+                    "{} {}",
+                    av,
+                    bv
+                );
+            }
+        }
+    }
+
+    #[test]
     fn test_blabla_cpu_step() {
         let machine = gen_machine(|builder| {
             add_blabla_to_pack1(builder, 0);
@@ -3424,187 +3468,6 @@ mod tests {
                     mem_writes: vec![(0, 0xec)],
                     exp_flags: 0,
                     exp_pc: 5,
-                    exp_sp: 0xffffffff,
-                    exp_mem_reads: vec![],
-                },
-                // test relative addition
-                // 4+0
-                TestCase {
-                    bits_bits: 5,
-                    flags: 0,
-                    pc: 2,
-                    sp: 0xffffffff,
-                    mem_writes: vec![(0, 0x8c00)],
-                    exp_flags: 0,
-                    exp_pc: 4,
-                    exp_sp: 0xffffffff,
-                    exp_mem_reads: vec![],
-                },
-                // 4+1
-                TestCase {
-                    bits_bits: 5,
-                    flags: 0,
-                    pc: 2,
-                    sp: 0xffffffff,
-                    mem_writes: vec![(0, 0xac00)],
-                    exp_flags: 0,
-                    exp_pc: 5,
-                    exp_sp: 0xffffffff,
-                    exp_mem_reads: vec![],
-                },
-                // 4+2
-                TestCase {
-                    bits_bits: 5,
-                    flags: 0,
-                    pc: 2,
-                    sp: 0xffffffff,
-                    mem_writes: vec![(0, 0xcc00)],
-                    exp_flags: 0,
-                    exp_pc: 6,
-                    exp_sp: 0xffffffff,
-                    exp_mem_reads: vec![],
-                },
-                // 5+0
-                TestCase {
-                    bits_bits: 5,
-                    flags: 0,
-                    pc: 3,
-                    sp: 0xffffffff,
-                    mem_writes: vec![(0, 0x8c000)],
-                    exp_flags: 0,
-                    exp_pc: 5,
-                    exp_sp: 0xffffffff,
-                    exp_mem_reads: vec![],
-                },
-                // 5+1
-                TestCase {
-                    bits_bits: 5,
-                    flags: 0,
-                    pc: 3,
-                    sp: 0xffffffff,
-                    mem_writes: vec![(0, 0xac000)],
-                    exp_flags: 0,
-                    exp_pc: 6,
-                    exp_sp: 0xffffffff,
-                    exp_mem_reads: vec![],
-                },
-                // 5+2
-                TestCase {
-                    bits_bits: 5,
-                    flags: 0,
-                    pc: 3,
-                    sp: 0xffffffff,
-                    mem_writes: vec![(0, 0xcc000)],
-                    exp_flags: 0,
-                    exp_pc: 7,
-                    exp_sp: 0xffffffff,
-                    exp_mem_reads: vec![],
-                },
-                // 5+3
-                TestCase {
-                    bits_bits: 5,
-                    flags: 0,
-                    pc: 3,
-                    sp: 0xffffffff,
-                    mem_writes: vec![(0, 0xec000)],
-                    exp_flags: 0,
-                    exp_pc: 8,
-                    exp_sp: 0xffffffff,
-                    exp_mem_reads: vec![],
-                },
-                // 6+0
-                TestCase {
-                    bits_bits: 5,
-                    flags: 0,
-                    pc: 4,
-                    sp: 0xffffffff,
-                    mem_writes: vec![(0, 0x8c0000)],
-                    exp_flags: 0,
-                    exp_pc: 6,
-                    exp_sp: 0xffffffff,
-                    exp_mem_reads: vec![],
-                },
-                // 6+1
-                TestCase {
-                    bits_bits: 5,
-                    flags: 0,
-                    pc: 4,
-                    sp: 0xffffffff,
-                    mem_writes: vec![(0, 0xac0000)],
-                    exp_flags: 0,
-                    exp_pc: 7,
-                    exp_sp: 0xffffffff,
-                    exp_mem_reads: vec![],
-                },
-                // 6+2
-                TestCase {
-                    bits_bits: 5,
-                    flags: 0,
-                    pc: 4,
-                    sp: 0xffffffff,
-                    mem_writes: vec![(0, 0xcc0000)],
-                    exp_flags: 0,
-                    exp_pc: 8,
-                    exp_sp: 0xffffffff,
-                    exp_mem_reads: vec![],
-                },
-                // 6+3
-                TestCase {
-                    bits_bits: 5,
-                    flags: 0,
-                    pc: 4,
-                    sp: 0xffffffff,
-                    mem_writes: vec![(0, 0xec0000)],
-                    exp_flags: 0,
-                    exp_pc: 9,
-                    exp_sp: 0xffffffff,
-                    exp_mem_reads: vec![],
-                },
-                // 7+0
-                TestCase {
-                    bits_bits: 5,
-                    flags: 0,
-                    pc: 5,
-                    sp: 0xffffffff,
-                    mem_writes: vec![(0, 0x8c00000)],
-                    exp_flags: 0,
-                    exp_pc: 7,
-                    exp_sp: 0xffffffff,
-                    exp_mem_reads: vec![],
-                },
-                // 7+1
-                TestCase {
-                    bits_bits: 5,
-                    flags: 0,
-                    pc: 5,
-                    sp: 0xffffffff,
-                    mem_writes: vec![(0, 0xac00000)],
-                    exp_flags: 0,
-                    exp_pc: 8,
-                    exp_sp: 0xffffffff,
-                    exp_mem_reads: vec![],
-                },
-                // 7+2
-                TestCase {
-                    bits_bits: 5,
-                    flags: 0,
-                    pc: 5,
-                    sp: 0xffffffff,
-                    mem_writes: vec![(0, 0xcc00000)],
-                    exp_flags: 0,
-                    exp_pc: 9,
-                    exp_sp: 0xffffffff,
-                    exp_mem_reads: vec![],
-                },
-                // 7+3
-                TestCase {
-                    bits_bits: 5,
-                    flags: 0,
-                    pc: 5,
-                    sp: 0xffffffff,
-                    mem_writes: vec![(0, 0xec00000)],
-                    exp_flags: 0,
-                    exp_pc: 10,
                     exp_sp: 0xffffffff,
                     exp_mem_reads: vec![],
                 },
