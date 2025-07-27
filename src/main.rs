@@ -3691,6 +3691,17 @@ mod tests {
                     exp_sp: 0xfd9ba01b,
                     exp_mem_reads: vec![(0xfd9ba01c, 3)],
                 },
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xfd9ba01c,
+                    mem_writes: vec![(0, 0x8b), (0xfd9ba01c, 3394904)],
+                    exp_flags: 2,
+                    exp_pc: 2,
+                    exp_sp: 0xfd9ba01b,
+                    exp_mem_reads: vec![(0xfd9ba01c, 0)],
+                },
                 // opcode 12: BCC imm
                 TestCase {
                     bits_bits: 5,
