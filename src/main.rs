@@ -1787,8 +1787,10 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     skip_pack_backward(&mut loc.b, true, 2, true, false);
     loc.l("call_l6");
     from_memaddr_pack(&mut loc.b, 2, 1);
+    to_start(&mut loc.b, false);
     loc.l("call_l7");
     to_memaddr_pack(&mut loc.b, 2, 0);
+    to_start(&mut loc.b, false);
     loc.i((MINF_MR, loc.t("jmp_back")));
     //
     loc.l("opc_10_1f");
