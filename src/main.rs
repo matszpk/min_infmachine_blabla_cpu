@@ -136,37 +136,6 @@ pub fn skip_pack_backward(
     ));
 }
 
-pub fn skip_pack_backward_and_sec_pack_2(
-    b: &mut MIStdSVHBuilder,
-    tb: bool,
-    field_num: usize,
-    from_end: bool,
-    to_end: bool,
-) {
-    let mut l = anon_local_labels(b);
-    let db = minf_db(tb);
-    let dr = minf_dr(tb);
-    let drf = minf_drf(tb);
-    let erf = minf_drf(!tb);
-    if !from_end {
-        l.i(db);
-    }
-    l.l("loop0");
-    for _ in 0..field_num {
-        l.i(db);
-    }
-    l.i(erf);
-    l.i(erf);
-    l.i(db);
-    l.i((dr, 2isize, 1isize)); // if start then go to end
-    l.i((
-        MINF_MR,
-        if to_end { MINF_MR } else { drf },
-        l.t("loop0"),
-        1isize,
-    ));
-}
-
 // move fields: field[(X+1)%field_num] = field[X]
 pub fn rotl_fields_pack(b: &mut MIStdSVHBuilder, tb: bool, field_num: usize) {
     let mut l = anon_local_labels(b);
