@@ -136,6 +136,37 @@ pub fn skip_pack_backward(
     ));
 }
 
+pub fn skip_pack_backward_and_sec_pack_2(
+    b: &mut MIStdSVHBuilder,
+    tb: bool,
+    field_num: usize,
+    from_end: bool,
+    to_end: bool,
+) {
+    let mut l = anon_local_labels(b);
+    let db = minf_db(tb);
+    let dr = minf_dr(tb);
+    let drf = minf_drf(tb);
+    let erf = minf_drf(!tb);
+    if !from_end {
+        l.i(db);
+    }
+    l.l("loop0");
+    for _ in 0..field_num {
+        l.i(db);
+    }
+    l.i(erf);
+    l.i(erf);
+    l.i(db);
+    l.i((dr, 2isize, 1isize)); // if start then go to end
+    l.i((
+        MINF_MR,
+        if to_end { MINF_MR } else { drf },
+        l.t("loop0"),
+        1isize,
+    ));
+}
+
 // move fields: field[(X+1)%field_num] = field[X]
 pub fn rotl_fields_pack(b: &mut MIStdSVHBuilder, tb: bool, field_num: usize) {
     let mut l = anon_local_labels(b);
@@ -1776,7 +1807,10 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBRF);
     loc.l("call_l3");
     skip_pack_forward(&mut loc.b, true, 2, false, false);
-    loc.i(MinInfBInstrSV::new_01_rsv(MINF_MR, (next_start(), 1, 2usize)));
+    loc.i(MinInfBInstrSV::new_01_rsv(
+        MINF_MR,
+        (next_start(), 1, 2usize),
+    ));
     blabla_sp_to_ma_dec(&mut loc.b);
     loc.l("call_l4");
     skip_pack_backward(&mut loc.b, true, 2, false, false);
@@ -1784,8 +1818,12 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.l("call_l5");
     store_no_pack(&mut loc.b, false, false, 2, 0);
     loc.l("call_l6");
-    skip_pack_backward(&mut loc.b, true, 2, false, true);
+    skip_pack_backward_and_sec_pack_2(&mut loc.b, true, 2, false, true);
     skip_pack_backward(&mut loc.b, true, 2, true, false);
+    loc.l("call_clr_memaddr_loop");
+    loc.i(MINF_MARW0);
+    loc.i(MINF_MAB);
+    loc.i((MINF_MR, 1isize, loc.t("call_clr_memaddr_loop")));
     loc.l("call_l7");
     to_memaddr_pack(&mut loc.b, 2, 1);
     to_start(&mut loc.b, false);
@@ -3598,7 +3636,7 @@ mod tests {
                     exp_sp: 0xffffffff,
                     exp_mem_reads: vec![],
                 },
-                // opcode 12: BNE imm
+                // opcode 13: BNE imm
                 TestCase {
                     bits_bits: 5,
                     flags: 2,
@@ -3620,6 +3658,29 @@ mod tests {
                     exp_pc: 5,
                     exp_sp: 0xffffffff,
                     exp_mem_reads: vec![],
+                },
+                // opcode 14: CALL imm
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 3,
+                    sp: 0xfffeda35,
+                    mem_writes: vec![(0, 0xfe000)],
+                    exp_flags: 0,
+                    exp_pc: 7,
+                    exp_sp: 0xfffeda34,
+                    exp_mem_reads: vec![(0xfffeda35, 5)],
+                },
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 0xea3eda5,
+                    sp: 0xfffeda35,
+                    mem_writes: vec![(0x1d47db4, 0xfe00000)],
+                    exp_flags: 0,
+                    exp_pc: 7,
+                    exp_sp: 0xfffeda34,
+                    exp_mem_reads: vec![(0xfffeda35, 0xea3eda7)],
                 },
                 // opcode 16: ROR
                 TestCase {
