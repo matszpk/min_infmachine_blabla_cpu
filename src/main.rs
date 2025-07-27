@@ -1940,6 +1940,40 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_MR, loc.t("wlen_main2_loop"), loc.t("before_store_1p")));
     //
     loc.l("opc_13_ret");
+    //
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    loc.l("ret_l1");
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.l("ret_l2");
+    back_to_one(&mut loc.b, true);
+    loc.i(MINF_TBRF);
+    // clear mem_address lower bits_bits bits
+    loc.l("ret_mamloop");
+    loc.i(MINF_MARW0);
+    loc.i(MINF_TBRF);
+    loc.i((MINF_MARF, loc.t("ret_mamloop"), 1isize));
+    loc.l("ret_mamloopend");
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.l("ret_l3");
+    skip_pack_forward(&mut loc.b, true, 2, false, false);
+    loc.i(MinInfBInstrSV::new_01_rsv(
+        MINF_MR,
+        (next_start(), 1, 2usize),
+    ));
+    loc.l("ret_l4");
+    blabla_sp_inc_to_ma(&mut loc.b);
+    to_start(&mut loc.b, false);
+    skip_pack_backward(&mut loc.b, true, 2, false, false);
+    loc.l("ret_l5");
+    load_no_pack(&mut loc.b, false, false, 2, 0);
+    loc.i((MINF_MR, loc.t("jmp_back")));
+    //
     loc.l("opc_14_17");
     loc.i(MINF_TBRW0);
     // 0x16 and 0x17 are STOP.
@@ -3798,6 +3832,18 @@ mod tests {
                     exp_pc: 3,
                     exp_sp: 0xffffffff,
                     exp_mem_reads: vec![(6, 16)],
+                },
+                // opcode 19: RET
+                TestCase {
+                    bits_bits: 5,
+                    flags: 0,
+                    pc: 2,
+                    sp: 0xe0d0a3ea,
+                    mem_writes: vec![(0, 0x3f00), (0xe0d0a3eb, 1145688)],
+                    exp_flags: 0,
+                    exp_pc: 1145688,
+                    exp_sp: 0xe0d0a3eb,
+                    exp_mem_reads: vec![(0xe0d0a3eb, 1145688)],
                 },
                 // opcode 20: CLC
                 TestCase {
