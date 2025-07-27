@@ -1755,6 +1755,41 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.l("opc_e_call");
     //
     loc.i(MINF_TBB);
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    loc.l("call_l1");
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.i(MINF_TBB);
+    loc.l("call_l2");
+    back_to_one(&mut loc.b, true);
+    loc.i(MINF_TBRF);
+    // clear mem_address lower bits_bits bits
+    loc.l("call_mamloop");
+    loc.i(MINF_MARW0);
+    loc.i(MINF_TBRF);
+    loc.i((MINF_MARF, loc.t("call_mamloop"), 1isize));
+    loc.l("call_mamloopend");
+    to_start(&mut loc.b, false);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.i(MINF_TBRF);
+    loc.l("call_l3");
+    skip_pack_forward(&mut loc.b, true, 2, false, false);
+    loc.i(MinInfBInstrSV::new_01_rsv(MINF_MR, (next_start(), 1, 2usize)));
+    blabla_sp_to_ma_dec(&mut loc.b);
+    loc.l("call_l4");
+    skip_pack_backward(&mut loc.b, true, 2, false, false);
+    store_no_pack(&mut loc.b, false, false, 2, 0);
+    loc.l("call_l5");
+    skip_pack_backward(&mut loc.b, true, 2, false, true);
+    skip_pack_backward(&mut loc.b, true, 2, true, false);
+    loc.l("call_l6");
+    from_memaddr_pack(&mut loc.b, 2, 1);
+    loc.l("call_l7");
+    to_memaddr_pack(&mut loc.b, 2, 0);
+    loc.i((MINF_MR, loc.t("jmp_back")));
     //
     loc.l("opc_10_1f");
     loc.i(MINF_TBRW0);
