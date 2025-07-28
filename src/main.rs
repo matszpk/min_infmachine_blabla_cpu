@@ -2071,15 +2071,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_TBB, loc.t("opc_12_wlen"), loc.t("opc_13_ret")));
     loc.l("opc_12_wlen");
     //
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
-    loc.i(MINF_TBB);
-    loc.i(MINF_TBB);
-    loc.i(MINF_TBB);
-    loc.i(MINF_TBB);
-    loc.l("wlen_l1");
-    back_to_one(&mut loc.b, true);
-    loc.i(MINF_TBRF);
+    loc.b.call_01("blabla_back_to_bits_bits", MINF_MR);
     loc.l("wlen_bb_loop");
     loc.i(MINF_TBRF);
     loc.i((MINF_MARF, MINF_MR, loc.t("wlen_bb_loop"), 1isize));
