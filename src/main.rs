@@ -2262,7 +2262,7 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     blabla_init(builder);
     builder.l("main_loop");
     blabla_cpu_step(builder);
-    builder.i(MINF_STOP);
+    builder.i((MINF_MR, "main_loop"));
     assert!(
         builder
             .routine_handler("blabla_to_pack1")
