@@ -1,6 +1,7 @@
 use min_infmachine::*;
 use min_infmachine_lltk::builder::*;
 use min_infmachine_lltk::handler_builder::*;
+use min_infmachine_lltk::table_opt::*;
 use min_infmachine_lltk::*;
 
 use std::cell::Cell;
@@ -2222,6 +2223,7 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     add_blabla_back_to_flags_end(builder);
     add_blabla_push_part(builder);
     add_blabla_pop_part(builder);
+    builder.l("start");
     blabla_init(builder);
     builder.l("main_loop");
     blabla_cpu_step(builder);
@@ -2307,11 +2309,17 @@ mod tests {
         }
     }
 
-    pub fn gen_machine(f: impl Fn(&mut MIStdSVHBuilder)) -> MinInfMachine<usize> {
+    pub fn gen_machine(f: impl Fn(&mut MIStdSVHBuilder), opt: bool) -> MinInfMachine<usize> {
         let mut b = mi_std_sv_hbuilder_new(None, None, 1);
         f(&mut b);
-        let code = b.to_code().0;
-        // let (code, labels) = b.to_code();
+        // let code = b.to_code().0;
+        let (code, labels) = b.to_code();
+        let (code, labels) = if opt {
+            let (code, labels) = remove_no_impacts_many(code, (0, false), labels, 7);
+            dedup_subgraphs(code, labels, Some(30), Some(8))
+        } else {
+            (code, labels)
+        };
         // for (i, c) in code.iter().enumerate() {
         //     println!("{}: {}", i, c);
         // }
@@ -2324,10 +2332,17 @@ mod tests {
 
     pub fn gen_machine_with_labels(
         f: impl Fn(&mut MIStdSVHBuilder),
+        opt: bool,
     ) -> (MinInfMachine<usize>, Vec<(String, usize)>) {
         let mut b = mi_std_sv_hbuilder_new(None, None, 1);
         f(&mut b);
         let (code, labels) = b.to_code();
+        let (code, labels) = if opt {
+            let (code, labels) = remove_no_impacts_many(code, (0, false), labels, 7);
+            dedup_subgraphs(code, labels, Some(30), Some(8))
+        } else {
+            (code, labels)
+        };
         // for (i, c) in code.iter().enumerate() {
         //     println!("{}: {}", i, c);
         // }
@@ -2423,10 +2438,13 @@ mod tests {
 
     #[test]
     fn test_blabla_init() {
-        let machine = gen_machine(|builder| {
-            blabla_init(builder);
-            builder.i(MINF_STOP);
-        });
+        let machine = gen_machine(
+            |builder| {
+                blabla_init(builder);
+                builder.i(MINF_STOP);
+            },
+            true,
+        );
         for tb_pos in [0usize, 5, 15] {
             for bits_bits in 2..7 {
                 let mut machine = machine.clone();
@@ -2462,11 +2480,14 @@ mod tests {
 
     #[test]
     fn test_blabla_pc_to_ma() {
-        let machine = gen_machine(|builder| {
-            add_blabla_to_pack1(builder, 0);
-            blabla_pc_to_ma(builder);
-            builder.i(MINF_STOP);
-        });
+        let machine = gen_machine(
+            |builder| {
+                add_blabla_to_pack1(builder, 0);
+                blabla_pc_to_ma(builder);
+                builder.i(MINF_STOP);
+            },
+            true,
+        );
         for tb_pos in [0usize, 5, 15] {
             for bits_bits in 2..7 {
                 let wlen = 1 << bits_bits;
@@ -2505,10 +2526,13 @@ mod tests {
 
     #[test]
     fn test_blabla_load_opcode() {
-        let machine = gen_machine(|builder| {
-            blabla_load_opcode(builder);
-            builder.i(MINF_STOP);
-        });
+        let machine = gen_machine(
+            |builder| {
+                blabla_load_opcode(builder);
+                builder.i(MINF_STOP);
+            },
+            true,
+        );
         for tb_pos in [0usize, 5, 15] {
             for bits_bits in 2..7 {
                 for opcode in (0..15).chain(16..32) {
@@ -2578,14 +2602,17 @@ mod tests {
 
     #[test]
     fn test_blabla_load_arg() {
-        let (machine, labels) = gen_machine_with_labels(|builder| {
-            add_blabla_to_pack1(builder, 0);
-            add_blabla_back_to_stack_top(builder, 0);
-            add_blabla_swap_pack(builder);
-            add_blabla_load_arg(builder);
-            builder.call_01("blabla_load_arg", MINF_MR);
-            builder.i(MINF_STOP);
-        });
+        let (machine, labels) = gen_machine_with_labels(
+            |builder| {
+                add_blabla_to_pack1(builder, 0);
+                add_blabla_back_to_stack_top(builder, 0);
+                add_blabla_swap_pack(builder);
+                add_blabla_load_arg(builder);
+                builder.call_01("blabla_load_arg", MINF_MR);
+                builder.i(MINF_STOP);
+            },
+            true,
+        );
         let fail_pos = u64::try_from(
             labels[labels
                 .binary_search_by_key(&"blabla_load_arg:fail", |(label, _)| label)
@@ -2670,15 +2697,18 @@ mod tests {
 
     #[test]
     fn test_blabla_load_instr_args() {
-        let machine = gen_machine(|builder| {
-            add_blabla_to_pack1(builder, 0);
-            add_blabla_back_to_stack_top(builder, 0);
-            add_blabla_back_to_stack_top_p2(builder, 0);
-            add_blabla_swap_pack(builder);
-            add_blabla_load_arg(builder);
-            blabla_load_instr_args(builder);
-            builder.i(MINF_STOP);
-        });
+        let machine = gen_machine(
+            |builder| {
+                add_blabla_to_pack1(builder, 0);
+                add_blabla_back_to_stack_top(builder, 0);
+                add_blabla_back_to_stack_top_p2(builder, 0);
+                add_blabla_swap_pack(builder);
+                add_blabla_load_arg(builder);
+                blabla_load_instr_args(builder);
+                builder.i(MINF_STOP);
+            },
+            true,
+        );
         for tb_pos in [0usize, 5, 15] {
             for (bits_bits, opcode, arg0, arg1) in [
                 (5usize, 0u8, Some(0xcu128), Some(0xd3u128)),
@@ -2819,13 +2849,16 @@ mod tests {
 
     #[test]
     fn test_blabla_ma_to_pc() {
-        let (machine, labels) = gen_machine_with_labels(|builder| {
-            add_blabla_to_pack1(builder, 0);
-            blabla_ma_to_pc(builder);
-            builder.l("end");
-            builder.i(MINF_STOP);
-            builder.i(MINF_STOP);
-        });
+        let (machine, labels) = gen_machine_with_labels(
+            |builder| {
+                add_blabla_to_pack1(builder, 0);
+                blabla_ma_to_pc(builder);
+                builder.l("end");
+                builder.i(MINF_STOP);
+                builder.i(MINF_STOP);
+            },
+            false,
+        );
         let end_pos = u64::try_from(
             labels[labels
                 .binary_search_by_key(&"end", |(label, _)| label)
@@ -3011,15 +3044,18 @@ mod tests {
 
     #[test]
     fn test_blabla_load_indirect() {
-        let machine = gen_machine(|builder| {
-            add_blabla_to_pack1(builder, 0);
-            add_blabla_back_to_stack_top(builder, 0);
-            add_blabla_back_to_stack_top(builder, 1);
-            add_blabla_swap_pack(builder);
-            add_blabla_load_indirect(builder);
-            builder.call_01("blabla_load_indirect", MINF_MR);
-            builder.i(MINF_STOP);
-        });
+        let machine = gen_machine(
+            |builder| {
+                add_blabla_to_pack1(builder, 0);
+                add_blabla_back_to_stack_top(builder, 0);
+                add_blabla_back_to_stack_top(builder, 1);
+                add_blabla_swap_pack(builder);
+                add_blabla_load_indirect(builder);
+                builder.call_01("blabla_load_indirect", MINF_MR);
+                builder.i(MINF_STOP);
+            },
+            true,
+        );
         for tb_pos in [0usize, 5, 15] {
             for (bits_bits, indaddr, value) in [
                 (3usize, 0xdau128, 0x19u128),
@@ -3083,14 +3119,17 @@ mod tests {
 
     #[test]
     fn test_blabla_load_instr_indirects() {
-        let machine = gen_machine(|builder| {
-            add_blabla_back_to_stack_top(builder, 0);
-            add_blabla_back_to_stack_top_p2(builder, 1);
-            add_blabla_swap_pack(builder);
-            add_blabla_load_indirect(builder);
-            blabla_load_instr_indirects(builder);
-            builder.i(MINF_STOP);
-        });
+        let machine = gen_machine(
+            |builder| {
+                add_blabla_back_to_stack_top(builder, 0);
+                add_blabla_back_to_stack_top_p2(builder, 1);
+                add_blabla_swap_pack(builder);
+                add_blabla_load_indirect(builder);
+                blabla_load_instr_indirects(builder);
+                builder.i(MINF_STOP);
+            },
+            false,
+        );
         for tb_pos in [0usize, 5, 15] {
             for (bits_bits, opcode, arg0val0, arg1val0, arg0val1, arg1val1, arg01val2) in [
                 (
@@ -3290,10 +3329,13 @@ mod tests {
 
     #[test]
     fn test_andorxor_2pack() {
-        let machine = gen_machine(|builder| {
-            andorxor_2pack(builder);
-            builder.i(MINF_STOP);
-        });
+        let machine = gen_machine(
+            |builder| {
+                andorxor_2pack(builder);
+                builder.i(MINF_STOP);
+            },
+            true,
+        );
         for op in 0..4u32 {
             let bits = 5;
             for av in 0..1 << bits {
@@ -3339,10 +3381,13 @@ mod tests {
 
     #[test]
     fn test_ror_2pack() {
-        let machine = gen_machine(|builder| {
-            ror_2pack(builder);
-            builder.i(MINF_STOP);
-        });
+        let machine = gen_machine(
+            |builder| {
+                ror_2pack(builder);
+                builder.i(MINF_STOP);
+            },
+            true,
+        );
         let bits = 5usize;
         for carry in 0..2 {
             for av in 0..1 << bits {
@@ -3376,10 +3421,13 @@ mod tests {
 
     #[test]
     fn test_ma_tb0_2pack() {
-        let machine = gen_machine(|builder| {
-            ma_tb0_adc_2pack(builder);
-            builder.i(MINF_STOP);
-        });
+        let machine = gen_machine(
+            |builder| {
+                ma_tb0_adc_2pack(builder);
+                builder.i(MINF_STOP);
+            },
+            true,
+        );
         let bits = 5;
         for av in 0..1 << bits {
             for bv in 0..1 << bits {
@@ -3420,10 +3468,13 @@ mod tests {
 
     #[test]
     fn test_blabla_sp_to_ma_dec() {
-        let machine = gen_machine(|builder| {
-            blabla_sp_to_ma_dec(builder);
-            builder.i(MINF_STOP);
-        });
+        let machine = gen_machine(
+            |builder| {
+                blabla_sp_to_ma_dec(builder);
+                builder.i(MINF_STOP);
+            },
+            false,
+        );
         let bits = 5usize;
         for av in 0..1 << bits {
             let mut machine = machine.clone();
@@ -3448,10 +3499,13 @@ mod tests {
 
     #[test]
     fn test_blabla_sp_inc_to_ma() {
-        let machine = gen_machine(|builder| {
-            blabla_sp_inc_to_ma(builder);
-            builder.i(MINF_STOP);
-        });
+        let machine = gen_machine(
+            |builder| {
+                blabla_sp_inc_to_ma(builder);
+                builder.i(MINF_STOP);
+            },
+            false,
+        );
         let bits = 5usize;
         for av in 0..1 << bits {
             let mut machine = machine.clone();
@@ -3476,22 +3530,25 @@ mod tests {
 
     #[test]
     fn test_blabla_cpu_step() {
-        let machine = gen_machine(|builder| {
-            add_blabla_to_pack1(builder, 0);
-            add_blabla_back_to_stack_top(builder, 0);
-            add_blabla_back_to_stack_top_p2(builder, 0);
-            add_blabla_back_to_stack_top_p2(builder, 1);
-            add_blabla_swap_pack(builder);
-            add_blabla_load_arg(builder);
-            add_blabla_load_indirect(builder);
-            add_blabla_back_to_bits_bits(builder);
-            add_blabla_back_to_flags_end(builder);
-            add_blabla_push_part(builder);
-            add_blabla_pop_part(builder);
-            builder.l("main_loop");
-            blabla_cpu_step(builder);
-            builder.i(MINF_STOP);
-        });
+        let machine = gen_machine(
+            |builder| {
+                add_blabla_to_pack1(builder, 0);
+                add_blabla_back_to_stack_top(builder, 0);
+                add_blabla_back_to_stack_top_p2(builder, 0);
+                add_blabla_back_to_stack_top_p2(builder, 1);
+                add_blabla_swap_pack(builder);
+                add_blabla_load_arg(builder);
+                add_blabla_load_indirect(builder);
+                add_blabla_back_to_bits_bits(builder);
+                add_blabla_back_to_flags_end(builder);
+                add_blabla_push_part(builder);
+                add_blabla_pop_part(builder);
+                builder.l("main_loop");
+                blabla_cpu_step(builder);
+                builder.i(MINF_STOP);
+            },
+            true,
+        );
         struct TestCase {
             bits_bits: usize,
             flags: u8,
@@ -4214,6 +4271,10 @@ fn main() {
     let mut builder = mi_std_sv_hbuilder_new(None, None, 1);
     blabla_cpu(&mut builder);
     let (code, labels) = builder.to_code();
+    //
+    // let (code, labels) = remove_no_impacts_many(code, (0, false), labels, 7);
+    // let (code, labels) = dedup_subgraphs(code, labels, Some(30), Some(8));
+    //
     for (i, c) in code.iter().enumerate() {
         eprintln!("{}: {}", i, c);
     }
