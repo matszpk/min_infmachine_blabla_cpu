@@ -20,12 +20,6 @@ pub(crate) fn get_gcounter() -> u128 {
     GCOUNTER.get()
 }
 
-pub(crate) fn get_inc_macro_gcounter() -> u128 {
-    let old = GCOUNTER.get();
-    MACRO_GCOUNTER.set(old + 1);
-    old
-}
-
 pub fn anon_local_labels(b: &mut MIStdSVHBuilder) -> LocalLabels<MIStdSVHBuilder, String> {
     let label = format!("__anon_{}__", get_inc_gcounter());
     let mut l = LocalLabels::new(b, &label);
@@ -296,23 +290,6 @@ pub fn rotl_fields_pack(b: &mut MIStdSVHBuilder, tb: bool, field_num: usize) {
     l.i((MINF_MR, l.t("loop"), 1isize));
 }
 
-pub fn move_1back_2pack(b: &mut MIStdSVHBuilder, tb: bool) {
-    let mut l = anon_local_labels(b);
-    let drf = minf_drf(tb);
-    let db = minf_db(tb);
-    let dr = minf_dr(tb);
-    let (drw0, drw1) = (minf_drw0(tb), minf_drw1(tb));
-    l.l("loop");
-    l.i(drf);
-    l.i(dr);
-    l.i((db, 1isize, 2usize));
-    l.i((drw0, 2usize));
-    l.i(drw1);
-    l.i(drf);
-    l.i(drf);
-    l.i((MINF_MR, l.t("loop"), 1isize));
-}
-
 // change only needed bits at stop after last processed bit.
 // input_state_num = 1, output_state_num = 2
 fn xxc_fast_pack<IntoRel>(
@@ -389,20 +366,6 @@ pub fn inc_fast_pack<IntoRel>(
     MinInfRelSV<String>: From<IntoRel>,
 {
     xxc_fast_pack(b, true, tb, field_num, field0, jumps);
-}
-
-// input_state_num = 1, output_state_num = 2
-pub fn dec_fast_pack<IntoRel>(
-    b: &mut MIStdSVHBuilder,
-    tb: bool,
-    field_num: usize,
-    field0: usize,
-    jumps: &[IntoRel],
-) where
-    IntoRel: Clone,
-    MinInfRelSV<String>: From<IntoRel>,
-{
-    xxc_fast_pack(b, false, tb, field_num, field0, jumps);
 }
 
 fn int_apply_table<IntoRel2>(
