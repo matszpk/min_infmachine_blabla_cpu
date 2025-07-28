@@ -2314,7 +2314,7 @@ mod tests {
         f(&mut b);
         // let code = b.to_code().0;
         let (code, labels) = b.to_code();
-        let (code, labels) = if opt {
+        let (code, _) = if opt {
             let (code, labels) = remove_no_impacts_many(code, (0, false), labels, 7);
             dedup_subgraphs(code, labels, Some(30), Some(8))
         } else {
@@ -3470,17 +3470,19 @@ mod tests {
     fn test_blabla_sp_to_ma_dec() {
         let machine = gen_machine(
             |builder| {
+                builder.i(MinInfBInstrSV::new_01_rsv(MINF_MR, ("start", 1, 2usize)));
+                builder.switch(2);
+                builder.l("start");
                 blabla_sp_to_ma_dec(builder);
                 builder.i(MINF_STOP);
             },
-            false,
+            true,
         );
         let bits = 5usize;
         for av in 0..1 << bits {
             let mut machine = machine.clone();
             machine.temp_buffer_pos = 1;
             machine.temp_buffer = pack_data_1(bits, 1, 2, &[(0, 5723), (1, av)], 1);
-            machine.set_state_u64(1);
             machine.execute();
             assert_eq!(5, machine.mem_address_pos, "{}", av);
             let exp_tb_pos = u64::try_from(3 * bits + 1).unwrap();
@@ -3501,17 +3503,19 @@ mod tests {
     fn test_blabla_sp_inc_to_ma() {
         let machine = gen_machine(
             |builder| {
+                builder.i(MinInfBInstrSV::new_01_rsv(MINF_MR, ("start", 1, 2usize)));
+                builder.switch(2);
+                builder.l("start");
                 blabla_sp_inc_to_ma(builder);
                 builder.i(MINF_STOP);
             },
-            false,
+            true,
         );
         let bits = 5usize;
         for av in 0..1 << bits {
             let mut machine = machine.clone();
             machine.temp_buffer_pos = 1;
             machine.temp_buffer = pack_data_1(bits, 1, 2, &[(0, 5723), (1, av)], 1);
-            machine.set_state_u64(1);
             machine.execute();
             assert_eq!(5, machine.mem_address_pos, "{}", av);
             let exp_tb_pos = u64::try_from(3 * bits + 1).unwrap();
