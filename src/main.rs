@@ -2240,13 +2240,6 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
             .label_count()
             <= 4
     );
-    // assert!(
-    //     builder
-    //         .routine_handler("blabla_back_to_stack_top1")
-    //         .borrow()
-    //         .label_count()
-    //         <= 4
-    // );
     assert!(
         builder
             .routine_handler("blabla_back_to_stack_top_p2")
