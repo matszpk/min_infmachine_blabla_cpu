@@ -4268,12 +4268,21 @@ fn main() {
         .expect("expected bits bits")
         .parse()
         .expect("expected bits bits");
+    let optimize: bool = args
+        .next()
+        .unwrap_or("false".to_string())
+        .parse()
+        .expect("expected optimize");
     let mut builder = mi_std_sv_hbuilder_new(None, None, 1);
     blabla_cpu(&mut builder);
     let (code, labels) = builder.to_code();
     //
-    // let (code, labels) = remove_no_impacts_many(code, (0, false), labels, 7);
-    // let (code, labels) = dedup_subgraphs(code, labels, Some(30), Some(8));
+    let (code, labels) = if optimize {
+        let (code, labels) = remove_no_impacts_many(code, (0, false), labels, 7);
+        dedup_subgraphs(code, labels, Some(30), Some(8))
+    } else {
+        (code, labels)
+    };
     //
     for (i, c) in code.iter().enumerate() {
         eprintln!("{}: {}", i, c);
