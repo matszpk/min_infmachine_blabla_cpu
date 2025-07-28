@@ -1921,7 +1921,8 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.l("push_mamloopend");
     loc.b.call_01("blabla_push_part", MINF_MAB);
     to_start(&mut loc.b, false); // unnecessary
-    loc.i((MINF_TBB, loc.t("opc_0_movind")));
+    skip_pack_forward(&mut loc.b, true, 2, false, true);
+    loc.i((MINF_MR, loc.t("opc_0_movind")));
     //
     loc.l("opc_c_f");
     loc.i(MINF_TBRW0);
@@ -4195,6 +4196,270 @@ mod tests {
                     exp_sp: 0xffffffff,
                     exp_mem_reads: vec![],
                 },
+                //
+                // 4-bit machine
+                //
+                // opcode 0: MOV [[imm]],[[imm]]
+                TestCase {
+                    bits_bits: 2,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xf,
+                    mem_writes: vec![
+                        (0, 0x0),
+                        (1, 0xc),
+                        (2, 0xd),
+                        (4, 0xb),
+                        (5, 0xa),
+                        (11, 12),
+                        (10, 9),
+                    ],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(11, 9), (10, 9)],
+                },
+                TestCase {
+                    bits_bits: 2,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xf,
+                    mem_writes: vec![
+                        (0, 0x0),
+                        (1, 0xc),
+                        (2, 0xd),
+                        (4, 0xb),
+                        (5, 0xa),
+                        (11, 12),
+                        (10, 0),
+                    ],
+                    exp_flags: 2,
+                    exp_pc: 3,
+                    exp_sp: 0xffffffff,
+                    exp_mem_reads: vec![(11, 0), (10, 0)],
+                },
+                // opcode 1: XOR
+                TestCase {
+                    bits_bits: 2,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xf,
+                    mem_writes: vec![
+                        (0, 0x1),
+                        (1, 0xc),
+                        (2, 0xe),
+                        (4, 14),
+                        (6, 5),
+                    ],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xf,
+                    exp_mem_reads: vec![(4, 11), (6, 5)],
+                },
+                // opcode 2: ADC
+                TestCase {
+                    bits_bits: 2,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xf,
+                    mem_writes: vec![
+                        (0, 0x2),
+                        (1, 0xc),
+                        (2, 0xe),
+                        (4, 14),
+                        (6, 5),
+                    ],
+                    exp_flags: 1,
+                    exp_pc: 3,
+                    exp_sp: 0xf,
+                    exp_mem_reads: vec![(4, 3), (6, 5)],
+                },
+                TestCase {
+                    bits_bits: 2,
+                    flags: 1,
+                    pc: 0,
+                    sp: 0xf,
+                    mem_writes: vec![
+                        (0, 0x2),
+                        (1, 0xc),
+                        (2, 0xe),
+                        (4, 14),
+                        (6, 5),
+                    ],
+                    exp_flags: 1,
+                    exp_pc: 3,
+                    exp_sp: 0xf,
+                    exp_mem_reads: vec![(4, 4), (6, 5)],
+                },
+                TestCase {
+                    bits_bits: 2,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xf,
+                    mem_writes: vec![
+                        (0, 0x2),
+                        (1, 0xc),
+                        (2, 0xe),
+                        (4, 14),
+                        (6, 2),
+                    ],
+                    exp_flags: 3,
+                    exp_pc: 3,
+                    exp_sp: 0xf,
+                    exp_mem_reads: vec![(4, 0), (6, 2)],
+                },
+                TestCase {
+                    bits_bits: 2,
+                    flags: 1,
+                    pc: 0,
+                    sp: 0xf,
+                    mem_writes: vec![
+                        (0, 0x2),
+                        (1, 0xc),
+                        (2, 0xe),
+                        (4, 3),
+                        (6, 5),
+                    ],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xf,
+                    exp_mem_reads: vec![(4, 9), (6, 5)],
+                },
+                // opcode 3: SBC
+                TestCase {
+                    bits_bits: 2,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xf,
+                    mem_writes: vec![
+                        (0, 0x3),
+                        (1, 0xc),
+                        (2, 0xe),
+                        (4, 14),
+                        (6, 5),
+                    ],
+                    exp_flags: 1,
+                    exp_pc: 3,
+                    exp_sp: 0xf,
+                    exp_mem_reads: vec![(4, 8), (6, 5)],
+                },
+                TestCase {
+                    bits_bits: 2,
+                    flags: 1,
+                    pc: 0,
+                    sp: 0xf,
+                    mem_writes: vec![
+                        (0, 0x3),
+                        (1, 0xc),
+                        (2, 0xe),
+                        (4, 5),
+                        (6, 5),
+                    ],
+                    exp_flags: 3,
+                    exp_pc: 3,
+                    exp_sp: 0xf,
+                    exp_mem_reads: vec![(4, 0), (6, 5)],
+                },
+                // opcode 4: AND
+                TestCase {
+                    bits_bits: 2,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xf,
+                    mem_writes: vec![
+                        (0, 0x4),
+                        (1, 0xc),
+                        (2, 0xe),
+                        (4, 14),
+                        (6, 5),
+                    ],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xf,
+                    exp_mem_reads: vec![(4, 4), (6, 5)],
+                },
+                // opcode 5: OR
+                TestCase {
+                    bits_bits: 2,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xf,
+                    mem_writes: vec![
+                        (0, 0x5),
+                        (1, 0xc),
+                        (2, 0xe),
+                        (4, 3),
+                        (6, 8),
+                    ],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xf,
+                    exp_mem_reads: vec![(4, 11), (6, 8)],
+                },
+                // opcode 6: MOV
+                TestCase {
+                    bits_bits: 2,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xf,
+                    mem_writes: vec![
+                        (0, 0x6),
+                        (1, 0xc),
+                        (2, 0xe),
+                        (4, 3),
+                        (6, 8),
+                    ],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xf,
+                    exp_mem_reads: vec![(4, 8), (6, 8)],
+                },
+                // opcode 7: MOV
+                TestCase {
+                    bits_bits: 2,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xf,
+                    mem_writes: vec![
+                        (0, 0x7),
+                        (1, 0xc),
+                        (2, 0xe),
+                        (4, 3),
+                        (6, 8),
+                    ],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xf,
+                    exp_mem_reads: vec![(4, 3), (6, 4)],
+                },
+                // opcode 8: PUSH [imm]
+                TestCase {
+                    bits_bits: 2,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xe,
+                    mem_writes: vec![
+                        (0, 0x8),
+                        (1, 0xc),
+                        (4, 13),
+                    ],
+                    exp_flags: 0,
+                    exp_pc: 2,
+                    exp_sp: 0xd,
+                    exp_mem_reads: vec![(14, 13), (4, 13)],
+                },
+                // opcode 8: PUSH [imm]
+                TestCase {
+                    bits_bits: 3,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xfd,
+                    mem_writes: vec![(0, 0xc8), (4, 0xae)],
+                    exp_flags: 0,
+                    exp_pc: 2,
+                    exp_sp: 0xfc,
+                    exp_mem_reads: vec![(0xfd, 0xae), (4, 0xae)],
+                },
             ]
             .into_iter()
             .enumerate()
@@ -4216,6 +4481,7 @@ mod tests {
                     machine_write_mem_cell(&mut machine, tc.bits_bits, addr, value);
                 }
                 println!("TC: {} {}", tb_pos, i);
+                // println!("{}", machine.clone().to_toml().unwrap());
                 machine.execute();
                 let out_tb_data = {
                     let mut out_tb_data = machine.temp_buffer.clone();
