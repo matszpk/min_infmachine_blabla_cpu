@@ -1367,6 +1367,22 @@ pub fn add_blabla_push_part(builder: &mut MIStdSVHBuilder) {
     fb.i((MINF_MR, ret));
 }
 
+pub fn add_blabla_pop_part(builder: &mut MIStdSVHBuilder) {
+    let (fb, ret) = builder.add_routine("blabla_pop_part", false);
+    let mut fb = fb.borrow_mut();
+    fb.i(MINF_TBRF);
+    fb.i(MINF_TBRF);
+    fb.i(MINF_TBRF);
+    skip_pack_forward(&mut fb, true, 2, false, false);
+    fb.i(MinInfBInstrSV::new_01_rsv(
+        MINF_MR,
+        (next_start(), 1, 2usize),
+    ));
+    blabla_sp_inc_to_ma(&mut fb);
+    skip_pack_backward_with_sec_pack(&mut fb, true, 2, false, true);
+    fb.i((MINF_MR, ret));
+}
+
 // copy PC to mem_address
 pub fn blabla_pc_to_ma(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_pc_to_ma");
@@ -1907,19 +1923,8 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBRF);
     loc.i((MINF_MARF, loc.t("pop_mamloop"), 1isize));
     loc.l("pop_mamloopend");
-    loc.i(MINF_TBRF);
-    loc.i(MINF_TBRF);
-    loc.i(MINF_TBRF);
-    loc.l("pop_l3");
-    skip_pack_forward(&mut loc.b, true, 2, false, false);
-    loc.i(MinInfBInstrSV::new_01_rsv(
-        MINF_MR,
-        (next_start(), 1, 2usize),
-    ));
-    loc.l("pop_l4");
-    blabla_sp_inc_to_ma(&mut loc.b);
+    loc.b.call_01("blabla_pop_part", MINF_MAB);
     to_start(&mut loc.b, false);
-    skip_pack_backward(&mut loc.b, true, 2, false, true);
     skip_pack_backward(&mut loc.b, true, 2, true, false);
     loc.l("pop_l5");
     load_no_pack(&mut loc.b, false, false, 2, 0);
@@ -2131,19 +2136,9 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBRF);
     loc.i((MINF_MARF, loc.t("ret_mamloop"), 1isize));
     loc.l("ret_mamloopend");
-    loc.i(MINF_TBRF);
-    loc.i(MINF_TBRF);
-    loc.i(MINF_TBRF);
-    loc.l("ret_l3");
-    skip_pack_forward(&mut loc.b, true, 2, false, false);
-    loc.i(MinInfBInstrSV::new_01_rsv(
-        MINF_MR,
-        (next_start(), 1, 2usize),
-    ));
-    loc.l("ret_l4");
-    blabla_sp_inc_to_ma(&mut loc.b);
+    loc.b.call_01("blabla_pop_part", MINF_MAB);
     to_start(&mut loc.b, false);
-    skip_pack_backward(&mut loc.b, true, 2, false, false);
+    loc.i(MINF_TBRF);
     loc.l("ret_l5");
     load_no_pack(&mut loc.b, false, false, 2, 0);
     loc.i((MINF_MR, loc.t("jmp_back")));
@@ -2263,6 +2258,7 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     add_blabla_back_to_bits_bits(builder);
     add_blabla_back_to_flags_end(builder);
     add_blabla_push_part(builder);
+    add_blabla_pop_part(builder);
     blabla_init(builder);
     builder.l("main_loop");
     blabla_cpu_step(builder);
@@ -3535,6 +3531,7 @@ mod tests {
             add_blabla_back_to_bits_bits(builder);
             add_blabla_back_to_flags_end(builder);
             add_blabla_push_part(builder);
+            add_blabla_pop_part(builder);
             builder.l("main_loop");
             blabla_cpu_step(builder);
             builder.i(MINF_STOP);
