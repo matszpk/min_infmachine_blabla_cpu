@@ -1300,6 +1300,19 @@ pub fn add_blabla_back_to_stack_top_p2(builder: &mut MIStdSVHBuilder, copy: usiz
     fb.i((MINF_TBB, MINF_MR, -1isize, ret));
 }
 
+pub fn add_blabla_back_to_bits_bits(builder: &mut MIStdSVHBuilder) {
+    let (fb, ret) = builder.add_routine("blabla_back_to_bits_bits", false);
+    let mut fb = fb.borrow_mut();
+    skip_pack_backward(&mut fb, true, 2, true, true);
+    skip_pack_backward(&mut fb, true, 2, true, true);
+    fb.i(MINF_TBB);
+    fb.i(MINF_TBB);
+    fb.i(MINF_TBB);
+    fb.i(MINF_TBB);
+    back_to_one(&mut fb, true);
+    fb.i((MINF_TBRF, ret));
+}
+
 // copy PC to mem_address
 pub fn blabla_pc_to_ma(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_pc_to_ma");
@@ -1833,16 +1846,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_TBB, loc.t("opc_a_pop"), loc.t("opc_b_push")));
     loc.l("opc_a_pop");
     //
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
-    loc.l("pop_l1");
-    loc.i(MINF_TBB);
-    loc.i(MINF_TBB);
-    loc.i(MINF_TBB);
-    loc.i(MINF_TBB);
-    loc.l("pop_l2");
-    back_to_one(&mut loc.b, true);
-    loc.i(MINF_TBRF);
+    loc.b.call_01("blabla_back_to_bits_bits", MINF_MR);
     // clear mem_address lower bits_bits bits
     loc.l("pop_mamloop");
     loc.i(MINF_MARW0);
@@ -1958,16 +1962,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.l("opc_e_call");
     //
     loc.i(MINF_TBB);
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
-    loc.l("call_l1");
-    loc.i(MINF_TBB);
-    loc.i(MINF_TBB);
-    loc.i(MINF_TBB);
-    loc.i(MINF_TBB);
-    loc.l("call_l2");
-    back_to_one(&mut loc.b, true);
-    loc.i(MINF_TBRF);
+    loc.b.call_01("blabla_back_to_bits_bits", MINF_MR);
     // clear mem_address lower bits_bits bits
     loc.l("call_mamloop");
     loc.i(MINF_MARW0);
@@ -2111,16 +2106,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     //
     loc.l("opc_13_ret");
     //
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
-    loc.l("ret_l1");
-    loc.i(MINF_TBB);
-    loc.i(MINF_TBB);
-    loc.i(MINF_TBB);
-    loc.i(MINF_TBB);
-    loc.l("ret_l2");
-    back_to_one(&mut loc.b, true);
-    loc.i(MINF_TBRF);
+    loc.b.call_01("blabla_back_to_bits_bits", MINF_MR);
     // clear mem_address lower bits_bits bits
     loc.l("ret_mamloop");
     loc.i(MINF_MARW0);
@@ -2252,6 +2238,7 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     add_blabla_swap_pack(builder);
     add_blabla_load_arg(builder);
     add_blabla_load_indirect(builder);
+    add_blabla_back_to_bits_bits(builder);
     blabla_init(builder);
     builder.l("main_loop");
     blabla_cpu_step(builder);
@@ -2297,6 +2284,13 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
             .borrow()
             .label_count()
             <= 2
+    );
+    assert!(
+        builder
+            .routine_handler("blabla_back_to_bits_bits")
+            .borrow()
+            .label_count()
+            <= 4
     );
 }
 
@@ -3507,6 +3501,7 @@ mod tests {
             add_blabla_swap_pack(builder);
             add_blabla_load_arg(builder);
             add_blabla_load_indirect(builder);
+            add_blabla_back_to_bits_bits(builder);
             builder.l("main_loop");
             blabla_cpu_step(builder);
             builder.i(MINF_STOP);
