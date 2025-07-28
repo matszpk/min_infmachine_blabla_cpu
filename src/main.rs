@@ -1915,6 +1915,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     ));
     blabla_sp_to_ma_dec(&mut loc.b);
     skip_pack_backward(&mut loc.b, true, 2, false, false);
+    to_start(&mut loc.b, false);
     loc.i((MINF_TBB, loc.t("opc_0_movind")));
     //
     loc.l("opc_c_f");
@@ -2125,6 +2126,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.l("opc_14_17");
     loc.i(MINF_TBRW0);
     // 0x16 and 0x17 are STOP.
+    loc.b.l("stop");
     loc.i((MINF_TBB, MINF_STOP, loc.t("opc_14_15_clc_sec"), 1isize));
     loc.l("opc_14_15_clc_sec");
     loc.i(MINF_TBRW0);
@@ -2137,6 +2139,8 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBB);
     loc.i(MINF_MARW0);
     loc.i((MINF_TBRW0, MINF_TBRW1, loc.t("endx2")));
+    //
+    // End of instructions. Process MOV and ALU instructions.
     //
     loc.l("before_store_1p");
     loc.b.call_01("blabla_back_to_stack_top", MINF_MR);
@@ -2191,6 +2195,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     //
     loc.i(MINF_TBB);
     loc.i(MINF_TBB);
+    // End. Process and instruction.
     loc.l("endx2");
     loc.i(MINF_TBB);
     loc.l("endx");
