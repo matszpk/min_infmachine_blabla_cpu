@@ -2314,11 +2314,12 @@ mod tests {
         f(&mut b);
         // let code = b.to_code().0;
         let (code, labels) = b.to_code();
+        // let (code, labels) = if opt {
         let (code, _) = if opt {
             let (code, labels) = remove_no_impacts_many(code, (0, false), labels, 7);
             dedup_subgraphs(code, labels, Some(30), Some(8))
         } else {
-            (code, labels)
+            (code, labels.clone())
         };
         // for (i, c) in code.iter().enumerate() {
         //     println!("{}: {}", i, c);
@@ -2346,7 +2347,7 @@ mod tests {
         // for (i, c) in code.iter().enumerate() {
         //     println!("{}: {}", i, c);
         // }
-        // for l in labels {
+        // for l in &labels {
         //     println!("{}: {}", l.0, l.1);
         // }
         let table = to_table(code);
@@ -3128,7 +3129,7 @@ mod tests {
                 blabla_load_instr_indirects(builder);
                 builder.i(MINF_STOP);
             },
-            false,
+            true,
         );
         for tb_pos in [0usize, 5, 15] {
             for (bits_bits, opcode, arg0val0, arg1val0, arg0val1, arg1val1, arg01val2) in [
