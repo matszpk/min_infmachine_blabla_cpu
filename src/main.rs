@@ -1313,6 +1313,14 @@ pub fn add_blabla_back_to_bits_bits(builder: &mut MIStdSVHBuilder) {
     fb.i((MINF_TBRF, ret));
 }
 
+pub fn add_blabla_back_to_flags_end(builder: &mut MIStdSVHBuilder) {
+    let (fb, ret) = builder.add_routine("blabla_back_to_flags_end", false);
+    let mut fb = fb.borrow_mut();
+    skip_pack_backward(&mut fb, true, 2, true, true);
+    skip_pack_backward(&mut fb, true, 2, true, true);
+    fb.i((MINF_TBB, ret));
+}
+
 // copy PC to mem_address
 pub fn blabla_pc_to_ma(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_pc_to_ma");
@@ -1825,7 +1833,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     //
     skip_pack_backward(&mut loc.b, true, 2, true, true);
     copy_pack(&mut loc.b, true, true, 2, 0, 1);
-    loc.i((MINF_MR, loc.t("push_l1")));
+    loc.i((MINF_TBB, loc.t("push_l1")));
     //
     loc.l("opc_9_jmp");
     skip_pack_backward(&mut loc.b, true, 2, true, true);
@@ -1882,10 +1890,8 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     //
     loc.l("opc_b_push");
     //
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
+    loc.b.call_01("blabla_back_to_flags_end", MINF_MR);
     loc.l("push_l1");
-    loc.i(MINF_TBB);
     loc.i(MINF_TBB);
     loc.i(MINF_TBB);
     loc.i(MINF_TBB);
@@ -1919,9 +1925,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_TBB, loc.t("opc_c_bcc"), loc.t("opc_d_bne")));
     //
     loc.l("opc_c_bcc");
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
-    loc.i(MINF_TBB);
+    loc.b.call_01("blabla_back_to_flags_end", MINF_MR);
     loc.i(MINF_TBB);
     loc.i(MINF_TBR);
     loc.i((MINF_TBRF, MINF_MR, 1isize, loc.t("endx2")));
@@ -1953,9 +1957,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_MR, loc.t("jmp_back")));
     //
     loc.l("opc_d_bne");
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
-    loc.i(MINF_TBB);
+    loc.b.call_01("blabla_back_to_flags_end", MINF_MR);
     loc.i(MINF_TBR);
     loc.i((MINF_MR, MINF_TBB, loc.t("bcc_chpc"), loc.t("endx2")));
     //
@@ -2009,9 +2011,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_TBB, loc.t("opc_10_ror"), loc.t("opc_11_ldsp")));
     //
     loc.l("opc_10_ror");
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
-    skip_pack_backward(&mut loc.b, true, 2, true, true);
-    loc.i(MINF_TBB);
+    loc.b.call_01("blabla_back_to_flags_end", MINF_MR);
     loc.i(MINF_TBB);
     loc.l("ror_carry0");
     loc.i(MINF_TBRF);
@@ -2231,6 +2231,7 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     add_blabla_load_arg(builder);
     add_blabla_load_indirect(builder);
     add_blabla_back_to_bits_bits(builder);
+    add_blabla_back_to_flags_end(builder);
     blabla_init(builder);
     builder.l("main_loop");
     blabla_cpu_step(builder);
@@ -2280,6 +2281,13 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     assert!(
         builder
             .routine_handler("blabla_back_to_bits_bits")
+            .borrow()
+            .label_count()
+            <= 4
+    );
+    assert!(
+        builder
+            .routine_handler("blabla_back_to_flags_end")
             .borrow()
             .label_count()
             <= 4
@@ -3494,6 +3502,7 @@ mod tests {
             add_blabla_load_arg(builder);
             add_blabla_load_indirect(builder);
             add_blabla_back_to_bits_bits(builder);
+            add_blabla_back_to_flags_end(builder);
             builder.l("main_loop");
             blabla_cpu_step(builder);
             builder.i(MINF_STOP);
