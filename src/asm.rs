@@ -24,9 +24,16 @@ enum OpUnary {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+enum ExprUnaryArg {
+    Item(ExprItem),
+    Unary(Box<ExprUnary>),
+    Parenth(Box<ExprParenth>),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct ExprUnary {
     op: OpUnary,
-    arg: ExprItem,
+    arg: ExprUnaryArg,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -232,13 +239,24 @@ fn expr_unary_op(input: &str) -> VOIResult<OpUnary> {
     ))(input)
 }
 
+fn expr_unary_arg(input: &str) -> VOIResult<ExprUnaryArg> {
+    context(
+        "expr_unary_arg",
+        alt((
+            map(expr_unary, |v| ExprUnaryArg::Unary(Box::new(v))),
+            map(expr_parenth, |v| ExprUnaryArg::Parenth(Box::new(v))),
+            map(expr_item, |v| ExprUnaryArg::Item(v)),
+        )),
+    )(input)
+}
+
 fn expr_unary(input: &str) -> VOIResult<ExprUnary> {
     context(
         "expr_unary",
         map(
             pair(
                 preceded(cc::space0, expr_unary_op),
-                preceded(cc::space0, expr_item),
+                preceded(cc::space0, expr_unary_arg),
             ),
             |(op, arg)| ExprUnary { op, arg },
         ),
