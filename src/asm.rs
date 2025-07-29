@@ -459,7 +459,9 @@ mod tests {
     #[test]
     fn test_asm_expr_parse() {
         use ExprItem::*;
+        use OpBitOp::*;
         use OpMulDiv::*;
+        use OpShift::*;
         use OpUnary::*;
         assert_eq!(
             Ok(("", Expr::Item(Variable("ala".to_string())))),
@@ -575,6 +577,130 @@ mod tests {
                 })
             )),
             expr(" ~a * -b ").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::MulDiv(ExprMulDiv {
+                    op: OpDiv,
+                    arg1: ExprMulDivArg::Item(Variable("ax".to_string())),
+                    arg2: ExprMulDivArg::Item(Variable("bx".to_string()))
+                })
+            )),
+            expr("ax/bx").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::MulDiv(ExprMulDiv {
+                    op: OpMod,
+                    arg1: ExprMulDivArg::Item(Variable("ax".to_string())),
+                    arg2: ExprMulDivArg::Item(Variable("bx".to_string()))
+                })
+            )),
+            expr("ax%bx").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::AddSub(ExprAddSub {
+                    sub: false,
+                    arg1: ExprAddSubArg::Item(Variable("ax".to_string())),
+                    arg2: ExprAddSubArg::Item(Variable("bx".to_string()))
+                })
+            )),
+            expr("ax+bx").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::AddSub(ExprAddSub {
+                    sub: true,
+                    arg1: ExprAddSubArg::Item(Variable("ax".to_string())),
+                    arg2: ExprAddSubArg::Item(Variable("bx".to_string()))
+                })
+            )),
+            expr("ax-bx").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::AddSub(ExprAddSub {
+                    sub: true,
+                    arg1: ExprAddSubArg::Item(Variable("ax".to_string())),
+                    arg2: ExprAddSubArg::Unary(ExprUnary {
+                        op: OpMinus,
+                        arg: Variable("bx".to_string()),
+                    })
+                })
+            )),
+            expr("ax--bx").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::Shift(ExprShift {
+                    op: OpShl,
+                    arg1: ExprShiftArg::Item(Variable("ax".to_string())),
+                    arg2: ExprShiftArg::Item(Variable("bx".to_string()))
+                })
+            )),
+            expr("ax<<bx").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::Shift(ExprShift {
+                    op: OpShr,
+                    arg1: ExprShiftArg::Item(Variable("ax".to_string())),
+                    arg2: ExprShiftArg::Item(Variable("bx".to_string()))
+                })
+            )),
+            expr("ax>>bx").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::Shift(ExprShift {
+                    op: OpSar,
+                    arg1: ExprShiftArg::Item(Variable("ax".to_string())),
+                    arg2: ExprShiftArg::Item(Variable("bx".to_string()))
+                })
+            )),
+            expr("ax>>>bx").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::BitOp(ExprBitOp {
+                    op: OpAnd,
+                    arg1: ExprBitOpArg::Item(Variable("ax".to_string())),
+                    arg2: ExprBitOpArg::Item(Variable("bx".to_string()))
+                })
+            )),
+            expr("ax&bx").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::BitOp(ExprBitOp {
+                    op: OpOr,
+                    arg1: ExprBitOpArg::Item(Variable("ax".to_string())),
+                    arg2: ExprBitOpArg::Item(Variable("bx".to_string()))
+                })
+            )),
+            expr("ax|bx").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::BitOp(ExprBitOp {
+                    op: OpXor,
+                    arg1: ExprBitOpArg::Item(Variable("ax".to_string())),
+                    arg2: ExprBitOpArg::Item(Variable("bx".to_string()))
+                })
+            )),
+            expr("ax^bx").map_err(|e| e.to_string()),
         );
     }
 }
