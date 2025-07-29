@@ -27,6 +27,8 @@ fn expr(input: &str) -> VIResult {
         "expr",
         bc::take_while(|c: char| {
             c.is_alphanumeric()
+                || c == ' '
+                || c == '\t'
                 || c == '+'
                 || c == '-'
                 || c == '*'
