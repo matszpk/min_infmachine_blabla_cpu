@@ -311,8 +311,8 @@ fn expr_shift_arg(input: &str) -> VOIResult<ExprShiftArg> {
         "expr_shift_arg",
         alt((
             map(expr_parenth, |v| ExprShiftArg::Parenth(Box::new(v))),
-            map(expr_muldiv, |v| ExprShiftArg::MulDiv(v)),
             map(expr_addsub, |v| ExprShiftArg::AddSub(v)),
+            map(expr_muldiv, |v| ExprShiftArg::MulDiv(v)),
             map(expr_unary, |v| ExprShiftArg::Unary(v)),
             map(expr_item, |v| ExprShiftArg::Item(v)),
         )),
@@ -345,9 +345,9 @@ fn expr_bitop_arg(input: &str) -> VOIResult<ExprBitOpArg> {
         "expr_bitop_arg",
         alt((
             map(expr_parenth, |v| ExprBitOpArg::Parenth(Box::new(v))),
-            map(expr_muldiv, |v| ExprBitOpArg::MulDiv(v)),
-            map(expr_addsub, |v| ExprBitOpArg::AddSub(v)),
             map(expr_shift, |v| ExprBitOpArg::Shift(v)),
+            map(expr_addsub, |v| ExprBitOpArg::AddSub(v)),
+            map(expr_muldiv, |v| ExprBitOpArg::MulDiv(v)),
             map(expr_unary, |v| ExprBitOpArg::Unary(v)),
             map(expr_item, |v| ExprBitOpArg::Item(v)),
         )),
@@ -380,10 +380,10 @@ fn expr_cmp_arg(input: &str) -> VOIResult<ExprCmpArg> {
         "expr_cmp_arg",
         alt((
             map(expr_parenth, |v| ExprCmpArg::Parenth(Box::new(v))),
-            map(expr_muldiv, |v| ExprCmpArg::MulDiv(v)),
-            map(expr_addsub, |v| ExprCmpArg::AddSub(v)),
-            map(expr_shift, |v| ExprCmpArg::Shift(v)),
             map(expr_bitop, |v| ExprCmpArg::BitOp(v)),
+            map(expr_shift, |v| ExprCmpArg::Shift(v)),
+            map(expr_addsub, |v| ExprCmpArg::AddSub(v)),
+            map(expr_muldiv, |v| ExprCmpArg::MulDiv(v)),
             map(expr_unary, |v| ExprCmpArg::Unary(v)),
             map(expr_item, |v| ExprCmpArg::Item(v)),
         )),
@@ -401,10 +401,10 @@ fn expr_cmp(input: &str) -> VOIResult<ExprCmp> {
                     alt((
                         value(OpCmp::OpEq, bc::tag("==")),
                         value(OpCmp::OpNe, bc::tag("!=")),
-                        value(OpCmp::OpLt, bc::tag("<")),
                         value(OpCmp::OpLe, bc::tag("<=")),
-                        value(OpCmp::OpGt, bc::tag(">")),
+                        value(OpCmp::OpLt, bc::tag("<")),
                         value(OpCmp::OpGe, bc::tag(">=")),
+                        value(OpCmp::OpGt, bc::tag(">")),
                     )),
                 ),
                 preceded(cc::space0, expr_cmp_arg),
@@ -421,10 +421,11 @@ fn expr_parenth(input: &str) -> VOIResult<ExprParenths> {
             preceded(cc::space0, bc::tag("(")),
             alt((
                 map(expr_parenth, |v| ExprParenths::Parenth(Box::new(v))),
-                map(expr_muldiv, |v| ExprParenths::MulDiv(v)),
-                map(expr_addsub, |v| ExprParenths::AddSub(v)),
-                map(expr_shift, |v| ExprParenths::Shift(v)),
+                map(expr_cmp, |v| ExprParenths::Cmp(v)),
                 map(expr_bitop, |v| ExprParenths::BitOp(v)),
+                map(expr_shift, |v| ExprParenths::Shift(v)),
+                map(expr_addsub, |v| ExprParenths::AddSub(v)),
+                map(expr_muldiv, |v| ExprParenths::MulDiv(v)),
                 map(expr_unary, |v| ExprParenths::Unary(v)),
                 map(expr_item, |v| ExprParenths::Item(v)),
             )),
@@ -438,10 +439,11 @@ fn expr(input: &str) -> VOIResult<Expr> {
         "expr",
         alt((
             map(expr_parenth, |v| Expr::Parenth(Box::new(v))),
-            map(expr_muldiv, |v| Expr::MulDiv(v)),
-            map(expr_addsub, |v| Expr::AddSub(v)),
-            map(expr_shift, |v| Expr::Shift(v)),
+            map(expr_cmp, |v| Expr::Cmp(v)),
             map(expr_bitop, |v| Expr::BitOp(v)),
+            map(expr_shift, |v| Expr::Shift(v)),
+            map(expr_addsub, |v| Expr::AddSub(v)),
+            map(expr_muldiv, |v| Expr::MulDiv(v)),
             map(expr_unary, |v| Expr::Unary(v)),
             map(expr_item, |v| Expr::Item(v)),
         )),
@@ -460,6 +462,7 @@ mod tests {
     fn test_asm_expr_parse() {
         use ExprItem::*;
         use OpBitOp::*;
+        use OpCmp::*;
         use OpMulDiv::*;
         use OpShift::*;
         use OpUnary::*;
@@ -701,6 +704,132 @@ mod tests {
                 })
             )),
             expr("ax^bx").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::Cmp(ExprCmp {
+                    op: OpEq,
+                    arg1: ExprCmpArg::Item(Variable("ax".to_string())),
+                    arg2: ExprCmpArg::Item(Variable("bx".to_string()))
+                })
+            )),
+            expr("ax==bx").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::Cmp(ExprCmp {
+                    op: OpNe,
+                    arg1: ExprCmpArg::Item(Variable("ax".to_string())),
+                    arg2: ExprCmpArg::Item(Variable("bx".to_string()))
+                })
+            )),
+            expr("ax!=bx").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::Cmp(ExprCmp {
+                    op: OpLt,
+                    arg1: ExprCmpArg::Item(Variable("ax".to_string())),
+                    arg2: ExprCmpArg::Item(Variable("bx".to_string()))
+                })
+            )),
+            expr("ax<bx").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::Cmp(ExprCmp {
+                    op: OpLe,
+                    arg1: ExprCmpArg::Item(Variable("ax".to_string())),
+                    arg2: ExprCmpArg::Item(Variable("bx".to_string()))
+                })
+            )),
+            expr("ax<=bx").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::Cmp(ExprCmp {
+                    op: OpGt,
+                    arg1: ExprCmpArg::Item(Variable("ax".to_string())),
+                    arg2: ExprCmpArg::Item(Variable("bx".to_string()))
+                })
+            )),
+            expr("ax>bx").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::Cmp(ExprCmp {
+                    op: OpGe,
+                    arg1: ExprCmpArg::Item(Variable("ax".to_string())),
+                    arg2: ExprCmpArg::Item(Variable("bx".to_string()))
+                })
+            )),
+            expr("ax>=bx").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::Parenth(Box::new(ExprParenths::AddSub(ExprAddSub {
+                    sub: true,
+                    arg1: ExprAddSubArg::Item(Variable("ax".to_string())),
+                    arg2: ExprAddSubArg::Item(Variable("bx".to_string()))
+                })))
+            )),
+            expr("(ax-bx)").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::Parenth(Box::new(ExprParenths::AddSub(ExprAddSub {
+                    sub: true,
+                    arg1: ExprAddSubArg::Item(Variable("ax".to_string())),
+                    arg2: ExprAddSubArg::Item(Variable("bx".to_string()))
+                })))
+            )),
+            expr("  (  ax   -  bx  )").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::AddSub(ExprAddSub {
+                    sub: false,
+                    arg1: ExprAddSubArg::MulDiv(ExprMulDiv {
+                        op: OpMul,
+                        arg1: ExprMulDivArg::Item(Variable("ax".to_string())),
+                        arg2: ExprMulDivArg::Item(Variable("cx".to_string()))
+                    }),
+                    arg2: ExprAddSubArg::MulDiv(ExprMulDiv {
+                        op: OpMul,
+                        arg1: ExprMulDivArg::Item(Variable("bx".to_string())),
+                        arg2: ExprMulDivArg::Item(Variable("dx".to_string()))
+                    }),
+                })
+            )),
+            expr("ax*cx+bx*dx").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "  ",
+                Expr::AddSub(ExprAddSub {
+                    sub: false,
+                    arg1: ExprAddSubArg::MulDiv(ExprMulDiv {
+                        op: OpDiv,
+                        arg1: ExprMulDivArg::Item(Variable("ax".to_string())),
+                        arg2: ExprMulDivArg::Item(Variable("cx".to_string()))
+                    }),
+                    arg2: ExprAddSubArg::MulDiv(ExprMulDiv {
+                        op: OpMul,
+                        arg1: ExprMulDivArg::Item(Variable("bx".to_string())),
+                        arg2: ExprMulDivArg::Item(Variable("dx".to_string()))
+                    }),
+                })
+            )),
+            expr("  ax / cx  +  bx *  dx  ").map_err(|e| e.to_string()),
         );
     }
 }
