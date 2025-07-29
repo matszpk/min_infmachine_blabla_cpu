@@ -12,7 +12,7 @@ use nom::{
 enum ExprItem {
     IntegerLit(u128),
     Variable(String),
-    Parenth(Box<ExprParenths>),
+    Parenth(Box<ExprParenth>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,7 +40,7 @@ enum OpMulDiv {
 enum ExprMulDivArg {
     Item(ExprItem),
     Unary(ExprUnary),
-    Parenth(Box<ExprParenths>),
+    Parenth(Box<ExprParenth>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,7 +55,7 @@ enum ExprAddSubArg {
     Item(ExprItem),
     Unary(ExprUnary),
     MulDiv(ExprMulDiv),
-    Parenth(Box<ExprParenths>),
+    Parenth(Box<ExprParenth>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,7 +78,7 @@ enum ExprShiftArg {
     Unary(ExprUnary),
     MulDiv(ExprMulDiv),
     AddSub(ExprAddSub),
-    Parenth(Box<ExprParenths>),
+    Parenth(Box<ExprParenth>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -102,7 +102,7 @@ enum ExprBitOpArg {
     MulDiv(ExprMulDiv),
     AddSub(ExprAddSub),
     Shift(ExprShift),
-    Parenth(Box<ExprParenths>),
+    Parenth(Box<ExprParenth>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -130,7 +130,7 @@ enum ExprCmpArg {
     AddSub(ExprAddSub),
     Shift(ExprShift),
     BitOp(ExprBitOp),
-    Parenth(Box<ExprParenths>),
+    Parenth(Box<ExprParenth>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -141,7 +141,7 @@ struct ExprCmp {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum ExprParenths {
+enum ExprParenth {
     Item(ExprItem),
     Unary(ExprUnary),
     MulDiv(ExprMulDiv),
@@ -149,7 +149,7 @@ enum ExprParenths {
     Shift(ExprShift),
     BitOp(ExprBitOp),
     Cmp(ExprCmp),
-    Parenth(Box<ExprParenths>),
+    Parenth(Box<ExprParenth>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -161,7 +161,7 @@ enum Expr {
     Shift(ExprShift),
     BitOp(ExprBitOp),
     Cmp(ExprCmp),
-    Parenth(Box<ExprParenths>),
+    Parenth(Box<ExprParenth>),
 }
 
 // parser code
@@ -249,8 +249,8 @@ fn expr_muldiv_arg(input: &str) -> VOIResult<ExprMulDivArg> {
     context(
         "expr_muldiv_arg",
         alt((
-            map(expr_parenth, |v| ExprMulDivArg::Parenth(Box::new(v))),
             map(expr_unary, |v| ExprMulDivArg::Unary(v)),
+            map(expr_parenth, |v| ExprMulDivArg::Parenth(Box::new(v))),
             map(expr_item, |v| ExprMulDivArg::Item(v)),
         )),
     )(input)
@@ -281,9 +281,9 @@ fn expr_addsub_arg(input: &str) -> VOIResult<ExprAddSubArg> {
     context(
         "expr_addsub_arg",
         alt((
-            map(expr_parenth, |v| ExprAddSubArg::Parenth(Box::new(v))),
             map(expr_muldiv, |v| ExprAddSubArg::MulDiv(v)),
             map(expr_unary, |v| ExprAddSubArg::Unary(v)),
+            map(expr_parenth, |v| ExprAddSubArg::Parenth(Box::new(v))),
             map(expr_item, |v| ExprAddSubArg::Item(v)),
         )),
     )(input)
@@ -310,10 +310,10 @@ fn expr_shift_arg(input: &str) -> VOIResult<ExprShiftArg> {
     context(
         "expr_shift_arg",
         alt((
-            map(expr_parenth, |v| ExprShiftArg::Parenth(Box::new(v))),
             map(expr_addsub, |v| ExprShiftArg::AddSub(v)),
             map(expr_muldiv, |v| ExprShiftArg::MulDiv(v)),
             map(expr_unary, |v| ExprShiftArg::Unary(v)),
+            map(expr_parenth, |v| ExprShiftArg::Parenth(Box::new(v))),
             map(expr_item, |v| ExprShiftArg::Item(v)),
         )),
     )(input)
@@ -344,11 +344,11 @@ fn expr_bitop_arg(input: &str) -> VOIResult<ExprBitOpArg> {
     context(
         "expr_bitop_arg",
         alt((
-            map(expr_parenth, |v| ExprBitOpArg::Parenth(Box::new(v))),
             map(expr_shift, |v| ExprBitOpArg::Shift(v)),
             map(expr_addsub, |v| ExprBitOpArg::AddSub(v)),
             map(expr_muldiv, |v| ExprBitOpArg::MulDiv(v)),
             map(expr_unary, |v| ExprBitOpArg::Unary(v)),
+            map(expr_parenth, |v| ExprBitOpArg::Parenth(Box::new(v))),
             map(expr_item, |v| ExprBitOpArg::Item(v)),
         )),
     )(input)
@@ -379,12 +379,12 @@ fn expr_cmp_arg(input: &str) -> VOIResult<ExprCmpArg> {
     context(
         "expr_cmp_arg",
         alt((
-            map(expr_parenth, |v| ExprCmpArg::Parenth(Box::new(v))),
             map(expr_bitop, |v| ExprCmpArg::BitOp(v)),
             map(expr_shift, |v| ExprCmpArg::Shift(v)),
             map(expr_addsub, |v| ExprCmpArg::AddSub(v)),
             map(expr_muldiv, |v| ExprCmpArg::MulDiv(v)),
             map(expr_unary, |v| ExprCmpArg::Unary(v)),
+            map(expr_parenth, |v| ExprCmpArg::Parenth(Box::new(v))),
             map(expr_item, |v| ExprCmpArg::Item(v)),
         )),
     )(input)
@@ -414,20 +414,20 @@ fn expr_cmp(input: &str) -> VOIResult<ExprCmp> {
     )(input)
 }
 
-fn expr_parenth(input: &str) -> VOIResult<ExprParenths> {
+fn expr_parenth(input: &str) -> VOIResult<ExprParenth> {
     context(
         "expr_parenth",
         delimited(
             preceded(cc::space0, bc::tag("(")),
             alt((
-                map(expr_parenth, |v| ExprParenths::Parenth(Box::new(v))),
-                map(expr_cmp, |v| ExprParenths::Cmp(v)),
-                map(expr_bitop, |v| ExprParenths::BitOp(v)),
-                map(expr_shift, |v| ExprParenths::Shift(v)),
-                map(expr_addsub, |v| ExprParenths::AddSub(v)),
-                map(expr_muldiv, |v| ExprParenths::MulDiv(v)),
-                map(expr_unary, |v| ExprParenths::Unary(v)),
-                map(expr_item, |v| ExprParenths::Item(v)),
+                map(expr_cmp, |v| ExprParenth::Cmp(v)),
+                map(expr_bitop, |v| ExprParenth::BitOp(v)),
+                map(expr_shift, |v| ExprParenth::Shift(v)),
+                map(expr_addsub, |v| ExprParenth::AddSub(v)),
+                map(expr_muldiv, |v| ExprParenth::MulDiv(v)),
+                map(expr_unary, |v| ExprParenth::Unary(v)),
+                map(expr_parenth, |v| ExprParenth::Parenth(Box::new(v))),
+                map(expr_item, |v| ExprParenth::Item(v)),
             )),
             preceded(cc::space0, bc::tag(")")),
         ),
@@ -438,13 +438,13 @@ fn expr(input: &str) -> VOIResult<Expr> {
     context(
         "expr",
         alt((
-            map(expr_parenth, |v| Expr::Parenth(Box::new(v))),
             map(expr_cmp, |v| Expr::Cmp(v)),
             map(expr_bitop, |v| Expr::BitOp(v)),
             map(expr_shift, |v| Expr::Shift(v)),
             map(expr_addsub, |v| Expr::AddSub(v)),
             map(expr_muldiv, |v| Expr::MulDiv(v)),
             map(expr_unary, |v| Expr::Unary(v)),
+            map(expr_parenth, |v| Expr::Parenth(Box::new(v))),
             map(expr_item, |v| Expr::Item(v)),
         )),
     )(input)
@@ -774,7 +774,7 @@ mod tests {
         assert_eq!(
             Ok((
                 "",
-                Expr::Parenth(Box::new(ExprParenths::AddSub(ExprAddSub {
+                Expr::Parenth(Box::new(ExprParenth::AddSub(ExprAddSub {
                     sub: true,
                     arg1: ExprAddSubArg::Item(Variable("ax".to_string())),
                     arg2: ExprAddSubArg::Item(Variable("bx".to_string()))
@@ -785,7 +785,7 @@ mod tests {
         assert_eq!(
             Ok((
                 "",
-                Expr::Parenth(Box::new(ExprParenths::AddSub(ExprAddSub {
+                Expr::Parenth(Box::new(ExprParenth::AddSub(ExprAddSub {
                     sub: true,
                     arg1: ExprAddSubArg::Item(Variable("ax".to_string())),
                     arg2: ExprAddSubArg::Item(Variable("bx".to_string()))
@@ -954,6 +954,44 @@ mod tests {
                 })
             )),
             expr("ax  *  cx  + bx %dx  & e  >> g * h").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::MulDiv(ExprMulDiv {
+                    op: OpMul,
+                    arg1: ExprMulDivArg::Parenth(Box::new(ExprParenth::AddSub(ExprAddSub {
+                        sub: false,
+                        arg1: ExprAddSubArg::Item(Variable("ax".to_string())),
+                        arg2: ExprAddSubArg::Item(Variable("cx".to_string()))
+                    }))),
+                    arg2: ExprMulDivArg::Parenth(Box::new(ExprParenth::AddSub(ExprAddSub {
+                        sub: true,
+                        arg1: ExprAddSubArg::Item(Variable("bx".to_string())),
+                        arg2: ExprAddSubArg::Item(Variable("dx".to_string()))
+                    }))),
+                })
+            )),
+            expr("(ax+cx)*(bx-dx)").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::Parenth(Box::new(ExprParenth::MulDiv(ExprMulDiv {
+                    op: OpMul,
+                    arg1: ExprMulDivArg::Parenth(Box::new(ExprParenth::AddSub(ExprAddSub {
+                        sub: false,
+                        arg1: ExprAddSubArg::Item(Variable("ax".to_string())),
+                        arg2: ExprAddSubArg::Item(Variable("cx".to_string()))
+                    }))),
+                    arg2: ExprMulDivArg::Parenth(Box::new(ExprParenth::AddSub(ExprAddSub {
+                        sub: true,
+                        arg1: ExprAddSubArg::Item(Variable("bx".to_string())),
+                        arg2: ExprAddSubArg::Item(Variable("dx".to_string()))
+                    }))),
+                })))
+            )),
+            expr("((ax+cx)*(bx-dx))").map_err(|e| e.to_string()),
         );
     }
 }
