@@ -7,6 +7,11 @@ edition = "2024"
 name = "blabla_cpu_gen"
 path = "src/main.rs"
 
+[[bin]]
+name = "blabla_cpu_asm"
+path = "src/asm.rs"
+
 [dependencies]
 min_infmachine = { path = "../min_infmachine", version = "0.1.0" }
 min_infmachine_lltk = { path = "../min_infmachine_lltk", version = "0.1.0" }
+nom = "7.1"
