@@ -4,8 +4,8 @@ use std::fmt::Debug;
 use std::fs;
 
 use nom::{
-    IResult, branch::*, bytes::complete as bc, character::complete as cc, combinator::*, error::*,
-    multi::*, sequence::*,
+    IResult, branch::*, bytes::complete as bc, character::complete as cc, character::*,
+    combinator::*, error::*, multi::*, sequence::*,
 };
 
 // parser code
@@ -19,6 +19,30 @@ fn identifier(input: &str) -> VIResult {
             alt((cc::alpha1, bc::tag("_"))),
             many0_count(alt((cc::alphanumeric1, bc::tag("_")))),
         )),
+    )(input)
+}
+
+fn expr(input: &str) -> VIResult {
+    context(
+        "expr",
+        bc::take_while(|c: char| {
+            c.is_alphanumeric()
+                || c == '+'
+                || c == '-'
+                || c == '*'
+                || c == '/'
+                || c == '%'
+                || c == '('
+                || c == ')'
+                || c == '&'
+                || c == '^'
+                || c == '|'
+                || c == '!'
+                || c == '~'
+                || c == '='
+                || c == '<'
+                || c == '>'
+        }),
     )(input)
 }
 
