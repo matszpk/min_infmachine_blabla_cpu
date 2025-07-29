@@ -29,6 +29,7 @@ fn expr(input: &str) -> VIResult {
             c.is_alphanumeric()
                 || c == ' '
                 || c == '\t'
+                || c == '_'
                 || c == '+'
                 || c == '-'
                 || c == '*'
