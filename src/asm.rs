@@ -14,6 +14,11 @@ use nom::{
 // Conditional jumps can use signed immediate variables.
 // Used variable must be defined. Variables can be defined multiple times.
 
+pub struct Expr<'a> {
+    input: &'a str,
+    value: Option<i64>,
+}
+
 // parser code
 type VIResult<'a> = IResult<&'a str, &'a str, VerboseError<&'a str>>;
 type VOIResult<'a, T> = IResult<&'a str, T, VerboseError<&'a str>>;
