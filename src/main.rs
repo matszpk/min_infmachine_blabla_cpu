@@ -4216,7 +4216,7 @@ mod tests {
                     ],
                     exp_flags: 0,
                     exp_pc: 3,
-                    exp_sp: 0xffffffff,
+                    exp_sp: 0xf,
                     exp_mem_reads: vec![(11, 9), (10, 9)],
                 },
                 TestCase {
@@ -4599,6 +4599,28 @@ mod tests {
                     exp_sp: 0xf,
                     exp_mem_reads: vec![],
                 },
+                //
+                // 8-bit machine
+                //
+                // MOV [[imm]], [[imm]]
+                TestCase {
+                    bits_bits: 3,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xee,
+                    mem_writes: vec![
+                        (0, 0xc0),
+                        (1, 0xd),
+                        (4, 0x7b),
+                        (5, 0xc6),
+                        (0x7b, 12),
+                        (0xc6, 9),
+                    ],
+                    exp_flags: 0,
+                    exp_pc: 3,
+                    exp_sp: 0xee,
+                    exp_mem_reads: vec![(0x7b, 9), (0xc6, 9)],
+                },
                 // opcode 8: PUSH [imm]
                 TestCase {
                     bits_bits: 3,
@@ -4610,6 +4632,42 @@ mod tests {
                     exp_pc: 2,
                     exp_sp: 0xfc,
                     exp_mem_reads: vec![(0xfd, 0xae), (4, 0xae)],
+                },
+                // opcode 14: CALL imm
+                TestCase {
+                    bits_bits: 3,
+                    flags: 0,
+                    pc: 6,
+                    sp: 0x9e,
+                    mem_writes: vec![(3, 0x3e), (4, 0xc)],
+                    exp_flags: 0,
+                    exp_pc: 35,
+                    exp_sp: 0x9d,
+                    exp_mem_reads: vec![(0x9e, 9)],
+                },
+                // opcode 18: WLEN
+                TestCase {
+                    bits_bits: 3,
+                    flags: 0,
+                    pc: 0,
+                    sp: 0xf2,
+                    mem_writes: vec![(0, 0x2f), (1, 0xe6), (54, 0xda)],
+                    exp_flags: 0,
+                    exp_pc: 4,
+                    exp_sp: 0xf2,
+                    exp_mem_reads: vec![(54, 8)],
+                },
+                // opcode 19: RET
+                TestCase {
+                    bits_bits: 3,
+                    flags: 0,
+                    pc: 4,
+                    sp: 0xdb,
+                    mem_writes: vec![(2, 0x3f), (0xdc, 199)],
+                    exp_flags: 0,
+                    exp_pc: 199,
+                    exp_sp: 0xdc,
+                    exp_mem_reads: vec![(0xdc, 199)],
                 },
             ]
             .into_iter()
