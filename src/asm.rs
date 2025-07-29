@@ -831,6 +831,130 @@ mod tests {
             )),
             expr("  ax / cx  +  bx *  dx  ").map_err(|e| e.to_string()),
         );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::Cmp(ExprCmp {
+                    op: OpNe,
+                    arg1: ExprCmpArg::AddSub(ExprAddSub {
+                        sub: false,
+                        arg1: ExprAddSubArg::MulDiv(ExprMulDiv {
+                            op: OpMul,
+                            arg1: ExprMulDivArg::Item(Variable("ax".to_string())),
+                            arg2: ExprMulDivArg::Item(Variable("cx".to_string()))
+                        }),
+                        arg2: ExprAddSubArg::MulDiv(ExprMulDiv {
+                            op: OpMul,
+                            arg1: ExprMulDivArg::Item(Variable("bx".to_string())),
+                            arg2: ExprMulDivArg::Item(Variable("dx".to_string()))
+                        }),
+                    }),
+                    arg2: ExprCmpArg::AddSub(ExprAddSub {
+                        sub: true,
+                        arg1: ExprAddSubArg::MulDiv(ExprMulDiv {
+                            op: OpMul,
+                            arg1: ExprMulDivArg::Item(Variable("e".to_string())),
+                            arg2: ExprMulDivArg::Item(Variable("g".to_string()))
+                        }),
+                        arg2: ExprAddSubArg::Item(Variable("h".to_string())),
+                    }),
+                })
+            )),
+            expr("ax*cx+bx*dx != e*g-h").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::Cmp(ExprCmp {
+                    op: OpNe,
+                    arg1: ExprCmpArg::AddSub(ExprAddSub {
+                        sub: false,
+                        arg1: ExprAddSubArg::MulDiv(ExprMulDiv {
+                            op: OpMul,
+                            arg1: ExprMulDivArg::Item(Variable("ax".to_string())),
+                            arg2: ExprMulDivArg::Item(Variable("cx".to_string()))
+                        }),
+                        arg2: ExprAddSubArg::MulDiv(ExprMulDiv {
+                            op: OpMod,
+                            arg1: ExprMulDivArg::Item(Variable("bx".to_string())),
+                            arg2: ExprMulDivArg::Item(Variable("dx".to_string()))
+                        }),
+                    }),
+                    arg2: ExprCmpArg::AddSub(ExprAddSub {
+                        sub: true,
+                        arg1: ExprAddSubArg::MulDiv(ExprMulDiv {
+                            op: OpMul,
+                            arg1: ExprMulDivArg::Item(Variable("e".to_string())),
+                            arg2: ExprMulDivArg::Item(Variable("g".to_string()))
+                        }),
+                        arg2: ExprAddSubArg::Item(Variable("h".to_string())),
+                    }),
+                })
+            )),
+            expr("ax  *  cx  + bx %dx  != e   * g -h").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::BitOp(ExprBitOp {
+                    op: OpAnd,
+                    arg1: ExprBitOpArg::AddSub(ExprAddSub {
+                        sub: false,
+                        arg1: ExprAddSubArg::MulDiv(ExprMulDiv {
+                            op: OpMul,
+                            arg1: ExprMulDivArg::Item(Variable("ax".to_string())),
+                            arg2: ExprMulDivArg::Item(Variable("cx".to_string()))
+                        }),
+                        arg2: ExprAddSubArg::MulDiv(ExprMulDiv {
+                            op: OpMod,
+                            arg1: ExprMulDivArg::Item(Variable("bx".to_string())),
+                            arg2: ExprMulDivArg::Item(Variable("dx".to_string()))
+                        }),
+                    }),
+                    arg2: ExprBitOpArg::AddSub(ExprAddSub {
+                        sub: true,
+                        arg1: ExprAddSubArg::MulDiv(ExprMulDiv {
+                            op: OpMul,
+                            arg1: ExprMulDivArg::Item(Variable("e".to_string())),
+                            arg2: ExprMulDivArg::Item(Variable("g".to_string()))
+                        }),
+                        arg2: ExprAddSubArg::Item(Variable("h".to_string())),
+                    }),
+                })
+            )),
+            expr("ax  *  cx  + bx %dx  & e   * g -h").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::BitOp(ExprBitOp {
+                    op: OpAnd,
+                    arg1: ExprBitOpArg::AddSub(ExprAddSub {
+                        sub: false,
+                        arg1: ExprAddSubArg::MulDiv(ExprMulDiv {
+                            op: OpMul,
+                            arg1: ExprMulDivArg::Item(Variable("ax".to_string())),
+                            arg2: ExprMulDivArg::Item(Variable("cx".to_string()))
+                        }),
+                        arg2: ExprAddSubArg::MulDiv(ExprMulDiv {
+                            op: OpMod,
+                            arg1: ExprMulDivArg::Item(Variable("bx".to_string())),
+                            arg2: ExprMulDivArg::Item(Variable("dx".to_string()))
+                        }),
+                    }),
+                    arg2: ExprBitOpArg::Shift(ExprShift {
+                        op: OpShr,
+                        arg1: ExprShiftArg::Item(Variable("e".to_string())),
+                        arg2: ExprShiftArg::MulDiv(ExprMulDiv {
+                            op: OpMul,
+                            arg1: ExprMulDivArg::Item(Variable("g".to_string())),
+                            arg2: ExprMulDivArg::Item(Variable("h".to_string()))
+                        }),
+                    }),
+                })
+            )),
+            expr("ax  *  cx  + bx %dx  & e  >> g * h").map_err(|e| e.to_string()),
+        );
     }
 }
 
