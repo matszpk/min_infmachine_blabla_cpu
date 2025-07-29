@@ -8,14 +8,14 @@ use nom::{
     multi::*, sequence::*,
 };
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum ExprItem {
     IntegerLit(u128),
     Variable(String),
     Parenth(Box<ExprParenths>),
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum OpUnary {
     OpPlus,
     OpMinus,
@@ -23,34 +23,34 @@ enum OpUnary {
     OpBitNot,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct ExprUnary {
     op: OpUnary,
     arg: ExprItem,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum OpMulDiv {
     OpMul,
     OpDiv,
     OpMod,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum ExprMulDivArg {
     Item(ExprItem),
     Unary(ExprUnary),
     Parenth(Box<ExprParenths>),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct ExprMulDiv {
     op: OpMulDiv,
     arg1: ExprMulDivArg,
     arg2: ExprMulDivArg,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum ExprAddSubArg {
     Item(ExprItem),
     Unary(ExprUnary),
@@ -58,21 +58,21 @@ enum ExprAddSubArg {
     Parenth(Box<ExprParenths>),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct ExprAddSub {
     sub: bool,
     arg1: ExprAddSubArg,
     arg2: ExprAddSubArg,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum OpShift {
     OpShl,
     OpShr,
     OpSar,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum ExprShiftArg {
     Item(ExprItem),
     Unary(ExprUnary),
@@ -81,21 +81,21 @@ enum ExprShiftArg {
     Parenth(Box<ExprParenths>),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct ExprShift {
     op: OpShift,
     arg1: ExprShiftArg,
     arg2: ExprShiftArg,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum OpBitOp {
     OpAnd,
     OpOr,
     OpXor,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum ExprBitOpArg {
     Item(ExprItem),
     Unary(ExprUnary),
@@ -105,14 +105,14 @@ enum ExprBitOpArg {
     Parenth(Box<ExprParenths>),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct ExprBitOp {
     op: OpBitOp,
     arg1: ExprBitOpArg,
     arg2: ExprBitOpArg,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum OpCmp {
     OpEq,
     OpNe,
@@ -122,7 +122,7 @@ enum OpCmp {
     OpGe,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum ExprCmpArg {
     Item(ExprItem),
     Unary(ExprUnary),
@@ -133,14 +133,14 @@ enum ExprCmpArg {
     Parenth(Box<ExprParenths>),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct ExprCmp {
     op: OpCmp,
     arg1: ExprCmpArg,
     arg2: ExprCmpArg,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum ExprParenths {
     Item(ExprItem),
     Unary(ExprUnary),
@@ -152,7 +152,7 @@ enum ExprParenths {
     Parenth(Box<ExprParenths>),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum Expr {
     Item(ExprItem),
     Unary(ExprUnary),
@@ -249,9 +249,9 @@ fn expr_muldiv_arg(input: &str) -> VOIResult<ExprMulDivArg> {
     context(
         "expr_muldiv_arg",
         alt((
-            map(expr_item, |v| ExprMulDivArg::Item(v)),
-            map(expr_unary, |v| ExprMulDivArg::Unary(v)),
             map(expr_parenth, |v| ExprMulDivArg::Parenth(Box::new(v))),
+            map(expr_unary, |v| ExprMulDivArg::Unary(v)),
+            map(expr_item, |v| ExprMulDivArg::Item(v)),
         )),
     )(input)
 }
@@ -281,10 +281,10 @@ fn expr_addsub_arg(input: &str) -> VOIResult<ExprAddSubArg> {
     context(
         "expr_addsub_arg",
         alt((
-            map(expr_item, |v| ExprAddSubArg::Item(v)),
-            map(expr_unary, |v| ExprAddSubArg::Unary(v)),
-            map(expr_muldiv, |v| ExprAddSubArg::MulDiv(v)),
             map(expr_parenth, |v| ExprAddSubArg::Parenth(Box::new(v))),
+            map(expr_muldiv, |v| ExprAddSubArg::MulDiv(v)),
+            map(expr_unary, |v| ExprAddSubArg::Unary(v)),
+            map(expr_item, |v| ExprAddSubArg::Item(v)),
         )),
     )(input)
 }
@@ -310,11 +310,11 @@ fn expr_shift_arg(input: &str) -> VOIResult<ExprShiftArg> {
     context(
         "expr_shift_arg",
         alt((
-            map(expr_item, |v| ExprShiftArg::Item(v)),
-            map(expr_unary, |v| ExprShiftArg::Unary(v)),
+            map(expr_parenth, |v| ExprShiftArg::Parenth(Box::new(v))),
             map(expr_muldiv, |v| ExprShiftArg::MulDiv(v)),
             map(expr_addsub, |v| ExprShiftArg::AddSub(v)),
-            map(expr_parenth, |v| ExprShiftArg::Parenth(Box::new(v))),
+            map(expr_unary, |v| ExprShiftArg::Unary(v)),
+            map(expr_item, |v| ExprShiftArg::Item(v)),
         )),
     )(input)
 }
@@ -344,12 +344,12 @@ fn expr_bitop_arg(input: &str) -> VOIResult<ExprBitOpArg> {
     context(
         "expr_bitop_arg",
         alt((
-            map(expr_item, |v| ExprBitOpArg::Item(v)),
-            map(expr_unary, |v| ExprBitOpArg::Unary(v)),
+            map(expr_parenth, |v| ExprBitOpArg::Parenth(Box::new(v))),
             map(expr_muldiv, |v| ExprBitOpArg::MulDiv(v)),
             map(expr_addsub, |v| ExprBitOpArg::AddSub(v)),
             map(expr_shift, |v| ExprBitOpArg::Shift(v)),
-            map(expr_parenth, |v| ExprBitOpArg::Parenth(Box::new(v))),
+            map(expr_unary, |v| ExprBitOpArg::Unary(v)),
+            map(expr_item, |v| ExprBitOpArg::Item(v)),
         )),
     )(input)
 }
@@ -379,13 +379,13 @@ fn expr_cmp_arg(input: &str) -> VOIResult<ExprCmpArg> {
     context(
         "expr_cmp_arg",
         alt((
-            map(expr_item, |v| ExprCmpArg::Item(v)),
-            map(expr_unary, |v| ExprCmpArg::Unary(v)),
+            map(expr_parenth, |v| ExprCmpArg::Parenth(Box::new(v))),
             map(expr_muldiv, |v| ExprCmpArg::MulDiv(v)),
             map(expr_addsub, |v| ExprCmpArg::AddSub(v)),
             map(expr_shift, |v| ExprCmpArg::Shift(v)),
             map(expr_bitop, |v| ExprCmpArg::BitOp(v)),
-            map(expr_parenth, |v| ExprCmpArg::Parenth(Box::new(v))),
+            map(expr_unary, |v| ExprCmpArg::Unary(v)),
+            map(expr_item, |v| ExprCmpArg::Item(v)),
         )),
     )(input)
 }
@@ -420,13 +420,13 @@ fn expr_parenth(input: &str) -> VOIResult<ExprParenths> {
         delimited(
             preceded(cc::space0, bc::tag("(")),
             alt((
-                map(expr_item, |v| ExprParenths::Item(v)),
-                map(expr_unary, |v| ExprParenths::Unary(v)),
+                map(expr_parenth, |v| ExprParenths::Parenth(Box::new(v))),
                 map(expr_muldiv, |v| ExprParenths::MulDiv(v)),
                 map(expr_addsub, |v| ExprParenths::AddSub(v)),
                 map(expr_shift, |v| ExprParenths::Shift(v)),
                 map(expr_bitop, |v| ExprParenths::BitOp(v)),
-                map(expr_parenth, |v| ExprParenths::Parenth(Box::new(v))),
+                map(expr_unary, |v| ExprParenths::Unary(v)),
+                map(expr_item, |v| ExprParenths::Item(v)),
             )),
             preceded(cc::space0, bc::tag(")")),
         ),
@@ -437,13 +437,13 @@ fn expr(input: &str) -> VOIResult<Expr> {
     context(
         "expr",
         alt((
-            map(expr_item, |v| Expr::Item(v)),
-            map(expr_unary, |v| Expr::Unary(v)),
+            map(expr_parenth, |v| Expr::Parenth(Box::new(v))),
             map(expr_muldiv, |v| Expr::MulDiv(v)),
             map(expr_addsub, |v| Expr::AddSub(v)),
             map(expr_shift, |v| Expr::Shift(v)),
             map(expr_bitop, |v| Expr::BitOp(v)),
-            map(expr_parenth, |v| Expr::Parenth(Box::new(v))),
+            map(expr_unary, |v| Expr::Unary(v)),
+            map(expr_item, |v| Expr::Item(v)),
         )),
     )(input)
 }
@@ -455,6 +455,128 @@ fn expr(input: &str) -> VOIResult<Expr> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_asm_expr_parse() {
+        use ExprItem::*;
+        use OpMulDiv::*;
+        use OpUnary::*;
+        assert_eq!(
+            Ok(("", Expr::Item(Variable("ala".to_string())))),
+            expr("ala").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok(("", Expr::Item(IntegerLit(48594)))),
+            expr("48594").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok(("", Expr::Item(IntegerLit(0x565bf)))),
+            expr("0x565bf").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::Unary(ExprUnary {
+                    op: OpMinus,
+                    arg: IntegerLit(41558)
+                })
+            )),
+            expr("-41558").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::Unary(ExprUnary {
+                    op: OpPlus,
+                    arg: IntegerLit(41558)
+                })
+            )),
+            expr("+41558").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::Unary(ExprUnary {
+                    op: OpBoolNot,
+                    arg: IntegerLit(41558)
+                })
+            )),
+            expr("!41558").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::Unary(ExprUnary {
+                    op: OpBitNot,
+                    arg: IntegerLit(41558)
+                })
+            )),
+            expr("~41558").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::Unary(ExprUnary {
+                    op: OpBitNot,
+                    arg: IntegerLit(41558)
+                })
+            )),
+            expr(" ~ 41558").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                "",
+                Expr::MulDiv(ExprMulDiv {
+                    op: OpMul,
+                    arg1: ExprMulDivArg::Item(Variable("a".to_string())),
+                    arg2: ExprMulDivArg::Item(Variable("b".to_string()))
+                })
+            )),
+            expr("a*b").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                " ",
+                Expr::MulDiv(ExprMulDiv {
+                    op: OpMul,
+                    arg1: ExprMulDivArg::Item(Variable("a".to_string())),
+                    arg2: ExprMulDivArg::Item(Variable("b".to_string()))
+                })
+            )),
+            expr(" a * b ").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                " ",
+                Expr::MulDiv(ExprMulDiv {
+                    op: OpMul,
+                    arg1: ExprMulDivArg::Item(Variable("a".to_string())),
+                    arg2: ExprMulDivArg::Unary(ExprUnary {
+                        op: OpMinus,
+                        arg: Variable("b".to_string()),
+                    }),
+                })
+            )),
+            expr(" a * -b ").map_err(|e| e.to_string()),
+        );
+        assert_eq!(
+            Ok((
+                " ",
+                Expr::MulDiv(ExprMulDiv {
+                    op: OpMul,
+                    arg1: ExprMulDivArg::Unary(ExprUnary {
+                        op: OpBitNot,
+                        arg: Variable("a".to_string()),
+                    }),
+                    arg2: ExprMulDivArg::Unary(ExprUnary {
+                        op: OpMinus,
+                        arg: Variable("b".to_string()),
+                    }),
+                })
+            )),
+            expr(" ~a * -b ").map_err(|e| e.to_string()),
+        );
+    }
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
