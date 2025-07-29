@@ -1746,12 +1746,14 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_0_movind"), loc.t("opc_1_xor")));
     //
+    // opcode: 0: MOV [[imm]], [[imm]]
     loc.l("opc_0_movind");
     loc.b.call_01("blabla_back_to_stack_top_p2", MINF_MR);
     loc.i(MINF_TBRF);
     forward_to_one(&mut loc.b, true);
     loc.i((MINF_TBRF, loc.t("store")));
     //
+    // opcode: 1: XOR [imm], [imm]
     loc.l("opc_1_xor");
     // set xor in MA
     loc.i(MINF_MARW1);
@@ -1762,6 +1764,8 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     andorxor_2pack(&mut loc.b);
     loc.i((MINF_MR, loc.t("before_store_1p")));
     //
+    // opcode: 2 ADC [imm], [imm]
+    // opcode: 3 SBC [imm], [imm]
     loc.l("opc_2_3_adcsbc");
     loc.i(MINF_TBRW0);
     loc.i((MINF_MARW0, MINF_MARW1));
@@ -1835,6 +1839,9 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.l("opc_4_7");
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_4_5_andor"), loc.t("opc_6_7_mov")));
+    //
+    // opcode 4: AND [imm], [imm]
+    // opcode 5: AND [imm], [imm]
     loc.l("opc_4_5_andor");
     loc.i(MINF_MARW0);
     loc.i(MINF_MARF);
@@ -1842,6 +1849,9 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i((MINF_MARW0, MINF_MARW1));
     loc.i(MINF_MAB);
     loc.i((MINF_TBB, loc.t("and_or_xor")));
+    //
+    // opcode 6: MOV [imm], [imm]
+    // opcode 7: MOV [imm], imm
     loc.l("opc_6_7_mov");
     loc.i(MINF_TBRW0);
     // opc_0_movind because mov [imm0],imm1 is same except indirect addressing
@@ -1855,12 +1865,15 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.l("opc_8_9");
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_8_push"), loc.t("opc_9_jmp")));
+    //
+    // opcode 8: PUSH [imm]
     loc.l("opc_8_push");
     //
     skip_pack_backward(&mut loc.b, true, 2, true, true);
     copy_pack(&mut loc.b, true, true, 2, 0, 1);
     loc.i((MINF_TBB, loc.t("push_l1")));
     //
+    // opcode 9: JMP [imm]
     loc.l("opc_9_jmp");
     skip_pack_backward(&mut loc.b, true, 2, true, true);
     skip_pack_backward(&mut loc.b, true, 2, true, false);
@@ -1878,6 +1891,8 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.l("opc_a_b");
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_a_pop"), loc.t("opc_b_push")));
+    //
+    // opcode 10: POP [imm]
     loc.l("opc_a_pop");
     //
     loc.b.call_01("blabla_back_to_bits_bits", MINF_MR);
@@ -1903,6 +1918,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBRF);
     loc.i((MINF_TBRF, "blabla_load_instr_indirects:start"));
     //
+    // opcode 11: PUSH imm
     loc.l("opc_b_push");
     //
     loc.b.call_01("blabla_back_to_flags_end", MINF_MR);
@@ -1931,6 +1947,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_c_bcc"), loc.t("opc_d_bne")));
     //
+    // opcode 12: BCC relimm
     loc.l("opc_c_bcc");
     loc.b.call_01("blabla_back_to_flags_end", MINF_MR);
     loc.i(MINF_TBB);
@@ -1963,11 +1980,13 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     to_start(&mut loc.b, false);
     loc.i((MINF_MR, loc.t("jmp_back")));
     //
+    // opcode 13: BNE relimm
     loc.l("opc_d_bne");
     loc.b.call_01("blabla_back_to_flags_end", MINF_MR);
     loc.i(MINF_TBR);
     loc.i((MINF_MR, MINF_TBB, loc.t("bcc_chpc"), loc.t("endx2")));
     //
+    // opcode 14: CALL imm
     loc.l("opc_e_call");
     //
     loc.i(MINF_TBB);
@@ -2006,6 +2025,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_10_ror"), loc.t("opc_11_ldsp")));
     //
+    // opcode 16: ROR [imm]
     loc.l("opc_10_ror");
     loc.b.call_01("blabla_back_to_flags_end", MINF_MR);
     loc.i(MINF_TBB);
@@ -2029,6 +2049,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     back_to_one(&mut loc.b, true);
     loc.i((MINF_TBRF, loc.t("store")));
     //
+    // opcode 17: LDSP [imm]
     loc.l("opc_11_ldsp");
     //
     loc.l("ldsp_back_and_move_loop");
@@ -2065,6 +2086,8 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.l("opc_12_13");
     loc.i(MINF_TBRW0);
     loc.i((MINF_TBB, loc.t("opc_12_wlen"), loc.t("opc_13_ret")));
+    //
+    // opcode 18: WLEN [imm]
     loc.l("opc_12_wlen");
     //
     loc.b.call_01("blabla_back_to_bits_bits", MINF_MR);
@@ -2092,6 +2115,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.i(MINF_TBRF);
     loc.i((MINF_MR, loc.t("wlen_main2_loop"), loc.t("before_store_1p")));
     //
+    // opcode 19: RET
     loc.l("opc_13_ret");
     //
     loc.b.call_01("blabla_back_to_bits_bits", MINF_MR);
@@ -2113,6 +2137,9 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     // 0x16 and 0x17 are STOP.
     loc.b.l("stop");
     loc.i((MINF_TBB, MINF_STOP, loc.t("opc_14_15_clc_sec"), 1isize));
+    //
+    // opcode 20: CLC
+    // opcode 21: SEC
     loc.l("opc_14_15_clc_sec");
     loc.i(MINF_TBRW0);
     loc.i((MINF_MARW0, MINF_MARW1));
