@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::env;
 use std::fmt::Debug;
 use std::fs;
@@ -7,6 +7,12 @@ use nom::{
     IResult, branch::*, bytes::complete as bc, character::complete as cc, character::*,
     combinator::*, error::*, multi::*, sequence::*,
 };
+
+//
+// history of assignment:
+// labels only once defined.
+// Conditional jumps can use signed immediate variables.
+// Used variable must be defined. Variables can be defined multiple times.
 
 // parser code
 type VIResult<'a> = IResult<&'a str, &'a str, VerboseError<&'a str>>;
