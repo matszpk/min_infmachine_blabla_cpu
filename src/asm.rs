@@ -455,6 +455,29 @@ fn parse_statement(input: &str) -> VOIResult<Statement> {
     )(input)
 }
 
+#[derive(thiserror::Error, Debug)]
+enum AssembleError {
+    #[error("Unknown constant or register {0}")]
+    UnknownConstantOrRegister(String),
+    #[error("Unknown register {0}")]
+    UnknownRegister(String),
+    #[error("Unknown label {0}")]
+    UnknownLabel(String),
+    #[error("First statement is not .bits")]
+    FirstNotBits,
+}
+
+fn assemble(statements: &[Statement]) -> Result<Vec<u8>, AssembleError> {
+    let mut label_map = HashSet::<String>::new();
+    let mut count = 0;
+    if !statements.is_empty() {
+        if !matches!(statements[0], Statement::Directive(Directive::Bits(_))) {
+            return Err(AssembleError::FirstNotBits);
+        }
+    }
+    Ok(vec![0])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -923,19 +946,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let input = fs::read_to_string(input_path)?;
         match parse_source_code(&input) {
             Ok((_, stmts)) => {
-                // fs::write(output_path, assemble(&stmts)?)?;
+                fs::write(output_path, assemble(&stmts)?)?;
             }
             Err(e) => {
-                // match e {
-                //     nom::Err::Error(e) | nom::Err::Failure(e) => {
-                //         eprintln!("{}", convert_error(input.as_str(), e));
-                //         return Err("Failure while parsing".into());
-                //     }
-                //     e => {
-                //         eprintln!("{}", e);
-                //         return Err("Failure while parsing".into());
-                //     }
-                // };
+                match e {
+                    nom::Err::Error(e) | nom::Err::Failure(e) => {
+                        eprintln!("{}", convert_error(input.as_str(), e));
+                        return Err("Failure while parsing".into());
+                    }
+                    e => {
+                        eprintln!("{}", e);
+                        return Err("Failure while parsing".into());
+                    }
+                };
             }
         }
     } else {
