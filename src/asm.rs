@@ -505,7 +505,8 @@ struct ExprDest {
     stmt_no: usize,
     arg_no: usize,
     count: usize,
-    pc: i128,
+    pc: i128, // position for instruction
+    arg_pc: i128, // position for argument
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
