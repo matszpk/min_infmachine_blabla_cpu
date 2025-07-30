@@ -500,7 +500,7 @@ fn extract_vars_from_expr(expr: &str) -> Vec<String> {
 // statement number, argument number, required length in 4-bit words.
 struct HintOpSize(usize, u8, u8);
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct ExprDest {
     stmt_no: usize,
     arg_no: usize,
@@ -509,10 +509,11 @@ struct ExprDest {
     arg_pc: i128, // position for argument
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ChangePlace {
     Var,
     InstrImm,
+    InstrImm2,
     InstrRel,
     Byte,
     Word,
@@ -538,21 +539,21 @@ fn get_expr_dest(statements: &[Statement], dest: ExprDest) -> (&str, ChangePlace
                 if dest.arg_no == 0 {
                     (&a.0, ChangePlace::InstrImm)
                 } else {
-                    (&b.0, ChangePlace::InstrImm)
+                    (&b.0, ChangePlace::InstrImm2)
                 }
             }
             Instruction::MovImmInstr { a, b } => {
                 if dest.arg_no == 0 {
                     (&a.0, ChangePlace::InstrImm)
                 } else {
-                    (&b.0, ChangePlace::InstrImm)
+                    (&b.0, ChangePlace::InstrImm2)
                 }
             }
             Instruction::Abs2Instr { a, b, .. } => {
                 if dest.arg_no == 0 {
                     (&a.0, ChangePlace::InstrImm)
                 } else {
-                    (&b.0, ChangePlace::InstrImm)
+                    (&b.0, ChangePlace::InstrImm2)
                 }
             }
             Instruction::AbsInstr { a, .. } => (&a.0, ChangePlace::InstrImm),
@@ -579,7 +580,7 @@ fn apply_changes(
     let cp = usize::try_from(code_pos >> 1).unwrap();
     match place {
         ChangePlace::Var => None,
-        ChangePlace::InstrImm | ChangePlace::InstrRel => {
+        ChangePlace::InstrImm | ChangePlace::InstrImm2 | ChangePlace::InstrRel => {
             let old_nibble_count = old_nibble_count.unwrap_or(1);
             let value = if place == ChangePlace::InstrImm {
                 value as u128
@@ -668,12 +669,14 @@ fn resolve_expr<'a>(
     value: i128,
     code: &mut Vec<u8>,
     statements: &[Statement],
-    cur_hints: &[HintOpSize],
+    old_hints: Option<&[HintOpSize]>,
+    cur_hints: &mut Vec<HintOpSize>,
     expr_ctx: &mut Context<'a, TypeSet128>,
     var_map: &mut HashMap<String, (i128, bool)>,
     unresolved_map: &mut HashMap<usize, ExprDest>,
     resolve_var_map: &mut HashMap<String, Vec<usize>>,
 ) -> Result<(), AssembleError> {
+    assert_ne!(depth_count, 0);
     if let Some(unresolved_ids) = resolve_var_map.remove(resolved) {
         for unres_id in unresolved_ids {
             let mut do_remove = false;
@@ -685,8 +688,63 @@ fn resolve_expr<'a>(
                 }
             }
             if do_remove {
-                unresolved_map.remove(&unres_id);
-                //let new_res_val = expr_ctx.evaluate::<i128>();
+                let expr_dest = unresolved_map.remove(&unres_id).unwrap();
+                expr_ctx.add_variable::<i128>("__pc__", expr_dest.pc);
+                let (expr, chp) = get_expr_dest(statements, expr_dest);
+                let new_res_val = expr_ctx.evaluate::<i128>(expr).unwrap();
+                let new_hint = apply_changes(
+                    bits,
+                    code,
+                    expr_dest.arg_pc,
+                    chp,
+                    new_res_val,
+                    if let Some(old_hints) = old_hints {
+                        let opos = old_hints
+                            .binary_search_by_key(&expr_dest.stmt_no, |x| x.0)
+                            .unwrap();
+                        let arg = u8::from(chp == ChangePlace::InstrImm2);
+                        let opos = if old_hints[opos].1 != arg {
+                            opos + 1
+                        } else {
+                            opos
+                        };
+                        // check if this hint
+                        assert_eq!(old_hints[opos].1, arg);
+                        assert_eq!(old_hints[opos].0, expr_dest.stmt_no);
+                        Some(old_hints[opos].2)
+                    } else {
+                        None
+                    },
+                );
+                if let Some(new_hint) = new_hint {
+                    cur_hints.push(HintOpSize(
+                        expr_dest.stmt_no,
+                        u8::from(chp == ChangePlace::InstrImm2),
+                        new_hint,
+                    ));
+                }
+                if chp == ChangePlace::Var {
+                    // resolve new variables
+                    resolve_expr(
+                        bits,
+                        depth_count - 1,
+                        match &statements[expr_dest.stmt_no] {
+                            Statement::VariableDef(VariableDef(name, v)) => &name,
+                            _ => {
+                                panic!("Unexpected");
+                            }
+                        },
+                        new_res_val,
+                        code,
+                        statements,
+                        old_hints,
+                        cur_hints,
+                        expr_ctx,
+                        var_map,
+                        unresolved_map,
+                        resolve_var_map,
+                    )?;
+                }
             }
         }
     }
