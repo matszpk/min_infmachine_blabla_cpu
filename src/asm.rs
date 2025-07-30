@@ -468,6 +468,31 @@ enum AssembleError {
     FirstNotBits,
 }
 
+fn extract_vars_from_expr(expr: &str) -> Vec<String> {
+    let mut vars = vec![];
+    let mut chars = expr.chars();
+    while let Some(c) = chars.next() {
+        if c.is_numeric() {
+            while let Some(c) = chars.next() {
+                if c != '_' && !c.is_alphanumeric() {
+                    break;
+                }
+            }
+        } else if c == '_' || c.is_alphabetic() {
+            let mut id = c.to_string();
+            while let Some(c) = chars.next() {
+                if c == '_' || c.is_alphanumeric() {
+                    id.push(c);
+                } else {
+                    break;
+                }
+            }
+            vars.push(id.clone());
+        }
+    }
+    vars
+}
+
 struct HintRelJump(usize, u8);
 
 fn pass_assemble(
@@ -987,6 +1012,36 @@ mod tests {
                 ]
             )),
             parse_statement(".int32 a,b,c\n").unwrap().1,
+        );
+    }
+
+    fn to_string_helper<T: ToString, It: IntoIterator<Item = T>>(v: It) -> Vec<String> {
+        v.into_iter().map(|x| x.to_string()).collect()
+    }
+
+    #[test]
+    fn test_extract_vars_from_expr() {
+        assert_eq!(Vec::<String>::new(), extract_vars_from_expr("1 + 7"));
+        assert_eq!(Vec::<String>::new(), extract_vars_from_expr("1+7"));
+        assert_eq!(
+            to_string_helper(["a", "b", "c"]),
+            extract_vars_from_expr("a*b+c")
+        );
+        assert_eq!(
+            to_string_helper(["ax", "b", "czz"]),
+            extract_vars_from_expr(" ax  *  b  / czz  ")
+        );
+        assert_eq!(
+            to_string_helper(["ax", "_b", "czz"]),
+            extract_vars_from_expr(" ax  *  0x11 * _b  / czz  ")
+        );
+        assert_eq!(
+            to_string_helper(["ax", "_b", "czz"]),
+            extract_vars_from_expr(" ax  *  $0x11 * $_b  / czz  ")
+        );
+        assert_eq!(
+            to_string_helper(["aXx", "_0b", "cz1z"]),
+            extract_vars_from_expr(" aXx  *  $0x11 * $_0b  / cz1z  ")
         );
     }
 }
