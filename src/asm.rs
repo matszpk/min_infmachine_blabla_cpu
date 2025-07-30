@@ -700,19 +700,11 @@ fn resolve_expr<'a>(
                     chp,
                     new_res_val,
                     if let Some(old_hints) = old_hints {
-                        let opos = old_hints
-                            .binary_search_by_key(&expr_dest.stmt_no, |x| x.0)
-                            .unwrap();
                         let arg = u8::from(chp == ChangePlace::InstrImm2);
-                        let opos = if old_hints[opos].1 != arg {
-                            opos + 1
-                        } else {
-                            opos
-                        };
-                        // check if this hint
-                        assert_eq!(old_hints[opos].1, arg);
-                        assert_eq!(old_hints[opos].0, expr_dest.stmt_no);
-                        Some(old_hints[opos].2)
+                        old_hints
+                            .binary_search_by_key(&(expr_dest.stmt_no, arg), |x| (x.0, x.1))
+                            .map(|x| old_hints[x].2)
+                            .ok()
                     } else {
                         None
                     },
