@@ -753,6 +753,41 @@ fn resolve_expr<'a>(
     Ok(())
 }
 
+#[derive(thiserror::Error, Debug)]
+enum ExprError {
+    #[error("Unresolved resolved: {0:?} {1:?}")]
+    UnresolvedResolved(Vec<String>, Vec<(String, i128)>),
+    #[error("Bad expression {0}: {1}")]
+    BadExpression(String, String),
+}
+
+// return value or unresolved variables
+fn try_eval_expr(
+    var_map: &HashMap<String, (i128, bool)>,
+    expr_ctx: &mut Context<TypeSet128>,
+    expr: &str,
+) -> Result<i128, ExprError> {
+    let vars = extract_vars_from_expr(expr);
+    let mut unresolved = vec![];
+    for var in &vars {
+        if !var_map.contains_key(var.as_str()) {
+            unresolved.push(var.clone());
+        }
+    }
+    if !unresolved.is_empty() {
+        let mut resolved = vec![];
+        for var in &vars {
+            if let Some(val) = var_map.get(var.as_str()) {
+                resolved.push((var.clone(), val.0));
+            }
+        }
+        return Err(ExprError::UnresolvedResolved(unresolved, resolved));
+    }
+    expr_ctx
+        .evaluate::<i128>(expr)
+        .map_err(|e| ExprError::BadExpression(expr.to_string(), e.into_inner().to_string()))
+}
+
 fn pass_assemble(
     statements: &[Statement],
     hints: &[HintOpSize],
@@ -770,6 +805,7 @@ fn pass_assemble(
     // count counts nibbles (4-bit words)
     let mut pc: i128 = 0;
     let mut hint_count = 0;
+    let mut unres_id = 0;
     // first pass
     for (si, stmt) in statements.into_iter().enumerate() {
         expr_ctx.add_variable::<i128>("__pc__", pc);
@@ -778,9 +814,48 @@ fn pass_assemble(
                 if var_map.insert(label.clone(), (pc, true)).is_none() {
                     expr_ctx.add_variable(label, pc);
                 } else {
+                    return Err(AssembleError::DefinedLabel(label.to_string()));
                 }
             }
-            Statement::VariableDef(VariableDef(name, val)) => {}
+            Statement::VariableDef(VariableDef(name, expr)) => {
+                match try_eval_expr(&var_map, &mut expr_ctx, expr) {
+                    Ok(value) => {
+                        if let Some((_, label)) = var_map.get(name) {
+                            if *label {
+                                return Err(AssembleError::DefinedLabel(name.to_string()));
+                            }
+                        }
+                        var_map.insert(name.to_string(), (value, false));
+                        expr_ctx.add_variable(name, value);
+                    }
+                    Err(ExprError::UnresolvedResolved(unresolved, resolved)) => {
+                        unresolved_map.insert(
+                            unres_id,
+                            (
+                                ExprDest {
+                                    stmt_no: si,
+                                    count: unresolved.len(),
+                                    arg_no: 0,
+                                    pc: pc,
+                                    arg_pc: pc,
+                                },
+                                resolved.into_iter().collect::<HashMap<_, _>>(),
+                            ),
+                        );
+                        for unknown_var in unresolved {
+                            if let Some(list) = resolve_var_map.get_mut(&unknown_var) {
+                                list.push(unres_id);
+                            } else {
+                                resolve_var_map.insert(unknown_var, vec![unres_id]);
+                            }
+                        }
+                        unres_id += 1;
+                    }
+                    Err(ExprError::BadExpression(e1, e2)) => {
+                        return Err(AssembleError::BadExpression(e1, e2));
+                    }
+                }
+            }
             Statement::Directive(dir) => {}
             Statement::Instr(instr) => {}
         }
