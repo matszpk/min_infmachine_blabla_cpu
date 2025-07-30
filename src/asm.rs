@@ -99,6 +99,7 @@ enum DataDirective {
     DataWord,
     DataDword,
     DataQword,
+    DataOword,
     DataMword,
 }
 
@@ -123,11 +124,6 @@ enum Statement {
 // labels only once defined.
 // Conditional jumps can use signed immediate variables.
 // Used variable must be defined. Variables can be defined multiple times.
-
-pub struct Expr<'a> {
-    input: &'a str,
-    value: Option<i64>,
-}
 
 // parser code
 type VIResult<'a> = IResult<&'a str, &'a str, VerboseError<&'a str>>;
@@ -388,11 +384,13 @@ fn data_directive(input: &str) -> VOIResult<DataDirective> {
             value(DataDirective::DataWord, bc::tag(".word")),
             value(DataDirective::DataDword, bc::tag(".dword")),
             value(DataDirective::DataQword, bc::tag(".qword")),
+            value(DataDirective::DataOword, bc::tag(".oword")),
             value(DataDirective::DataMword, bc::tag(".mword")),
             value(DataDirective::DataByte, bc::tag(".int8")),
             value(DataDirective::DataWord, bc::tag(".int16")),
             value(DataDirective::DataDword, bc::tag(".int32")),
             value(DataDirective::DataQword, bc::tag(".int64")),
+            value(DataDirective::DataOword, bc::tag(".int128")),
             value(DataDirective::DataMword, bc::tag(".mint")),
         )),
     )(input)
@@ -785,6 +783,17 @@ mod tests {
         );
         assert_eq!(
             Directive::Data(
+                DataDirective::DataOword,
+                vec![
+                    Argument("a".to_string()),
+                    Argument("b".to_string()),
+                    Argument("c".to_string()),
+                ]
+            ),
+            parse_directive(".oword a,b,c").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Data(
                 DataDirective::DataMword,
                 vec![
                     Argument("a".to_string()),
@@ -837,6 +846,17 @@ mod tests {
                 ]
             ),
             parse_directive(".int64 a,b,c").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Data(
+                DataDirective::DataOword,
+                vec![
+                    Argument("a".to_string()),
+                    Argument("b".to_string()),
+                    Argument("c".to_string()),
+                ]
+            ),
+            parse_directive(".int128 a,b,c").unwrap().1,
         );
         assert_eq!(
             Directive::Data(
