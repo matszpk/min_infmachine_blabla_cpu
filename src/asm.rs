@@ -106,7 +106,7 @@ enum DataDirective {
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Directive {
     Bits(Argument),
-    Align(Argument),
+    Align(Argument, Option<Argument>),
     Data(DataDirective, Vec<Argument>),
     Skip(Argument, Option<Argument>),
 }
@@ -418,12 +418,13 @@ fn parse_directive(input: &str) -> VOIResult<Directive> {
                 tuple((
                     preceded(cc::space0, bc::tag(".align")),
                     preceded(cc::space0, argument),
+                    opt(preceded(parse_comma, argument)),
                 )),
-                |(_, a)| Directive::Align(a),
+                |(_, a, b)| Directive::Align(a, b),
             ),
             map(
                 tuple((
-                    preceded(cc::space0, bc::tag(".skip")),
+                    preceded(cc::space0, alt((bc::tag(".skip"), bc::tag(".space")))),
                     preceded(cc::space0, argument),
                     opt(preceded(parse_comma, argument)),
                 )),
@@ -755,12 +756,19 @@ mod tests {
             parse_directive("  .bits   x+b*c   ").unwrap().1,
         );
         assert_eq!(
-            Directive::Align(Argument("x+b*c".to_string())),
+            Directive::Align(Argument("x+b*c".to_string()), None),
             parse_directive(".align x+b*c").unwrap().1,
         );
         assert_eq!(
-            Directive::Align(Argument("x+b*c   ".to_string())),
+            Directive::Align(Argument("x+b*c   ".to_string()), None),
             parse_directive("   .align   x+b*c   ").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Align(
+                Argument("x+b*c".to_string()),
+                Some(Argument("d+y".to_string()))
+            ),
+            parse_directive(".align x+b*c, d+y").unwrap().1,
         );
         assert_eq!(
             Directive::Skip(Argument("x+b*c".to_string()), None),
@@ -783,6 +791,10 @@ mod tests {
                 Some(Argument("d+y  ".to_string()))
             ),
             parse_directive("  .skip   x+b*c  ,   d+y  ").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Skip(Argument("x+b*c".to_string()), None),
+            parse_directive(".space x+b*c").unwrap().1,
         );
         assert_eq!(
             Directive::Data(DataDirective::DataByte, vec![]),
