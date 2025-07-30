@@ -490,6 +490,8 @@ fn extract_vars_from_expr(expr: &str) -> Vec<String> {
             vars.push(id.clone());
         }
     }
+    vars.sort();
+    vars.dedup();
     vars
 }
 
@@ -1032,16 +1034,20 @@ mod tests {
             extract_vars_from_expr(" ax  *  b  / czz  ")
         );
         assert_eq!(
-            to_string_helper(["ax", "_b", "czz"]),
+            to_string_helper(["_b", "ax", "czz"]),
             extract_vars_from_expr(" ax  *  0x11 * _b  / czz  ")
         );
         assert_eq!(
-            to_string_helper(["ax", "_b", "czz"]),
+            to_string_helper(["_b", "ax", "czz"]),
             extract_vars_from_expr(" ax  *  $0x11 * $_b  / czz  ")
         );
         assert_eq!(
-            to_string_helper(["aXx", "_0b", "cz1z"]),
+            to_string_helper(["_0b", "aXx", "cz1z"]),
             extract_vars_from_expr(" aXx  *  $0x11 * $_0b  / cz1z  ")
+        );
+        assert_eq!(
+            to_string_helper(["ax", "b", "czz"]),
+            extract_vars_from_expr(" ax  *  b  / czz + ax  ")
         );
     }
 }
