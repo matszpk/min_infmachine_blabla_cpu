@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::env;
 use std::fmt::Debug;
 use std::fs;
@@ -473,8 +473,29 @@ fn pass_assemble(
     statements: &[Statement],
     hints: &[HintRelJump],
 ) -> Result<(Vec<u8>, Vec<HintRelJump>), AssembleError> {
-    let mut label_map = HashSet::<String>::new();
-    let mut count = 0;
+    // value - (value, label) - if label true then label.
+    let mut var_map = HashMap::<String, (i128, bool)>::new();
+    var_map.insert("__pc__".to_string(), (0, true));
+    // count counts nibbles (4-bit words)
+    let mut count: i128 = 0;
+    let mut hint_count = 0;
+    // first pass
+    for (si, stmt) in statements.into_iter().enumerate() {
+        match stmt {
+            Statement::LabelDef(LabelDef(label)) => {}
+            Statement::VariableDef(VariableDef(name, val)) => {}
+            Statement::Directive(dir) => {}
+            Statement::Instr(instr) => {}
+        }
+        if hint_count < hints.len() {
+            if hints[hint_count].0 > si {
+                // go to next hint
+                hint_count += 1;
+            }
+        }
+    }
+    // resolve
+    //
     Ok((vec![0], vec![]))
 }
 
