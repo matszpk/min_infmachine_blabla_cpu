@@ -595,7 +595,7 @@ fn apply_changes(
             let nibble_count = u8::try_from((req_bits + 2) / 3).unwrap();
             for i in 0..old_nibble_count {
                 let cur_pos = code_pos.checked_add(i as i128).unwrap();
-                let cur_cp = usize::try_from(cp >> 1).unwrap();
+                let cur_cp = usize::try_from(cur_pos >> 1).unwrap();
                 let nibble_val = u8::try_from(
                     ((value >> 3 * i) & 7) | if i + 1 == old_nibble_count { 8 } else { 0 },
                 )
@@ -1325,6 +1325,40 @@ mod tests {
         assert_eq!(
             (vec![0, 0, 0, 0xca, 0xdb, 0, 0, 0], None),
             apply_changes_helper(16, vec![0; 8], 6, ChangePlace::Mword, 0xdbca, None)
+        );
+        assert_eq!(
+            (vec![0, 0, 11, 0, 0], None),
+            apply_changes_helper(16, vec![0, 0, 0, 0, 0], 4, ChangePlace::InstrImm, 3, None)
+        );
+        assert_eq!(
+            (vec![0, 0, 0xb0, 0, 0], None),
+            apply_changes_helper(16, vec![0, 0, 0, 0, 0], 5, ChangePlace::InstrImm, 3, None)
+        );
+        assert_eq!(
+            (vec![0, 0, 0xd0, 0, 0], Some(2)),
+            apply_changes_helper(16, vec![0, 0, 0, 0, 0], 5, ChangePlace::InstrImm, 53, None)
+        );
+        assert_eq!(
+            (vec![0, 0, 0x50, 0xe, 0], None),
+            apply_changes_helper(
+                16,
+                vec![0, 0, 0, 0, 0],
+                5,
+                ChangePlace::InstrImm,
+                53,
+                Some(2)
+            )
+        );
+        assert_eq!(
+            (vec![0, 0, 0x00, 0x1, 0x47, 0xb, 0], None),
+            apply_changes_helper(
+                32,
+                vec![0, 0, 0, 0, 0, 0, 0],
+                6,
+                ChangePlace::InstrImm,
+                0o34701,
+                Some(5)
+            )
         );
     }
 }
