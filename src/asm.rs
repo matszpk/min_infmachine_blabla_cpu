@@ -584,7 +584,7 @@ fn apply_changes(
             let value = if place == ChangePlace::InstrImm {
                 value as u128
             } else {
-                let value = value - code_pos + i128::from(old_nibble_count);
+                let value = value - (code_pos + i128::from(old_nibble_count));
                 if value >= 0 {
                     (value << 1) as u128
                 } else {
