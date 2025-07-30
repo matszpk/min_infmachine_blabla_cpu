@@ -93,20 +93,21 @@ enum Instruction {
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Argument(String);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DataDirective {
+    DataByte,
+    DataWord,
+    DataDword,
+    DataQword,
+    DataMword,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Directive {
-    BitBits(Argument),
+    Bits(Argument),
     Align(Argument),
-    Byte(Vec<Argument>),
-    Int8(Vec<Argument>),
-    Word(Vec<Argument>),
-    Int16(Vec<Argument>),
-    Dword(Vec<Argument>),
-    Int32(Vec<Argument>),
-    Qword(Vec<Argument>),
-    Int64(Vec<Argument>),
-    Mint(Vec<Argument>),
-    Skip(Argument, Argument),
+    Data(DataDirective, Vec<Argument>),
+    Skip(Argument, Option<Argument>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -142,10 +143,10 @@ fn identifier(input: &str) -> VIResult {
     )(input)
 }
 
-fn expr(input: &str) -> VIResult {
+fn parse_expr(input: &str) -> VIResult {
     context(
-        "expr",
-        bc::take_while(|c: char| {
+        "parse_expr",
+        bc::take_while1(|c: char| {
             c.is_alphanumeric()
                 || c == ' '
                 || c == '\t'
@@ -207,7 +208,7 @@ fn parse_variable_def(input: &str) -> VOIResult<VariableDef> {
             separated_pair(
                 preceded(cc::space0, identifier),
                 preceded(cc::space0, bc::tag("=")),
-                preceded(cc::space0, expr),
+                preceded(cc::space0, parse_expr),
             ),
             |(n, v)| VariableDef(n.to_string(), v.to_string()),
         ),
@@ -285,7 +286,7 @@ fn ind_operand(input: &str) -> VOIResult<Operand> {
         map(
             delimited(
                 preceded(cc::space0, bc::tag("[[")),
-                preceded(cc::space0, expr),
+                preceded(cc::space0, parse_expr),
                 preceded(cc::space0, bc::tag("]]")),
             ),
             |v| Operand(v.to_string()),
@@ -299,7 +300,7 @@ fn abs_operand(input: &str) -> VOIResult<Operand> {
         map(
             delimited(
                 preceded(cc::space0, bc::tag("[")),
-                preceded(cc::space0, expr),
+                preceded(cc::space0, parse_expr),
                 preceded(cc::space0, bc::tag("]")),
             ),
             |v| Operand(v.to_string()),
@@ -310,7 +311,7 @@ fn abs_operand(input: &str) -> VOIResult<Operand> {
 fn imm_operand(input: &str) -> VOIResult<Operand> {
     context(
         "abs_operand",
-        map(preceded(cc::space0, expr), |v| Operand(v.to_string())),
+        map(preceded(cc::space0, parse_expr), |v| Operand(v.to_string())),
     )(input)
 }
 
@@ -366,6 +367,70 @@ fn parse_instruction(input: &str) -> VOIResult<Instruction> {
             map(preceded(cc::space0, impl_mnemonic), |mnem| {
                 Instruction::ImplInstr { mnem }
             }),
+        )),
+    )(input)
+}
+
+fn argument(input: &str) -> VOIResult<Argument> {
+    context(
+        "argument",
+        map(preceded(cc::space0, parse_expr), |v| {
+            Argument(v.to_string())
+        }),
+    )(input)
+}
+
+fn data_directive(input: &str) -> VOIResult<DataDirective> {
+    context(
+        "data_directive",
+        alt((
+            value(DataDirective::DataByte, bc::tag(".byte")),
+            value(DataDirective::DataWord, bc::tag(".word")),
+            value(DataDirective::DataDword, bc::tag(".dword")),
+            value(DataDirective::DataQword, bc::tag(".qword")),
+            value(DataDirective::DataMword, bc::tag(".mword")),
+            value(DataDirective::DataByte, bc::tag(".int8")),
+            value(DataDirective::DataWord, bc::tag(".int16")),
+            value(DataDirective::DataDword, bc::tag(".int32")),
+            value(DataDirective::DataQword, bc::tag(".int64")),
+            value(DataDirective::DataMword, bc::tag(".mint")),
+        )),
+    )(input)
+}
+
+fn parse_directive(input: &str) -> VOIResult<Directive> {
+    context(
+        "directive",
+        alt((
+            map(
+                tuple((
+                    preceded(cc::space0, bc::tag(".bits")),
+                    preceded(cc::space0, argument),
+                )),
+                |(_, a)| Directive::Bits(a),
+            ),
+            map(
+                tuple((
+                    preceded(cc::space0, bc::tag(".align")),
+                    preceded(cc::space0, argument),
+                )),
+                |(_, a)| Directive::Align(a),
+            ),
+            map(
+                tuple((
+                    preceded(cc::space0, bc::tag(".skip")),
+                    preceded(cc::space0, argument),
+                    opt(preceded(parse_comma, argument)),
+                )),
+                |(_, a, b)| Directive::Skip(a, b),
+            ),
+            map(
+                tuple((
+                    preceded(cc::space0, data_directive),
+                    separated_list0(parse_comma, preceded(cc::space0, argument)),
+                )),
+                |(dir, a)| Directive::Data(dir, a),
+            ),
         )),
     )(input)
 }
@@ -590,6 +655,177 @@ mod tests {
                 mnem: ImplMnemonic::InstrStop2
             },
             parse_instruction("stop2").unwrap().1,
+        );
+    }
+
+    #[test]
+    fn test_parse_directive() {
+        assert_eq!(
+            Directive::Bits(Argument("x+b*c".to_string())),
+            parse_directive(".bits x+b*c").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Bits(Argument("x+b*c   ".to_string())),
+            parse_directive("  .bits   x+b*c   ").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Align(Argument("x+b*c".to_string())),
+            parse_directive(".align x+b*c").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Align(Argument("x+b*c   ".to_string())),
+            parse_directive("   .align   x+b*c   ").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Skip(Argument("x+b*c".to_string()), None),
+            parse_directive(".skip x+b*c").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Skip(Argument("x+b*c   ".to_string()), None),
+            parse_directive("  .skip   x+b*c   ").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Skip(
+                Argument("x+b*c".to_string()),
+                Some(Argument("d+y".to_string()))
+            ),
+            parse_directive(".skip x+b*c, d+y").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Skip(
+                Argument("x+b*c  ".to_string()),
+                Some(Argument("d+y  ".to_string()))
+            ),
+            parse_directive("  .skip   x+b*c  ,   d+y  ").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Data(DataDirective::DataByte, vec![]),
+            parse_directive(".byte").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Data(DataDirective::DataByte, vec![Argument("x+b*c".to_string())]),
+            parse_directive(".byte x+b*c").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Data(
+                DataDirective::DataByte,
+                vec![
+                    Argument("a".to_string()),
+                    Argument("b".to_string()),
+                    Argument("c".to_string()),
+                ]
+            ),
+            parse_directive(".byte a,b,c").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Data(
+                DataDirective::DataByte,
+                vec![
+                    Argument("a  ".to_string()),
+                    Argument("b  ".to_string()),
+                    Argument("c  ".to_string()),
+                ]
+            ),
+            parse_directive("   .byte   a  ,  b  ,   c  ").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Data(
+                DataDirective::DataWord,
+                vec![
+                    Argument("a".to_string()),
+                    Argument("b".to_string()),
+                    Argument("c".to_string()),
+                ]
+            ),
+            parse_directive(".word a,b,c").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Data(
+                DataDirective::DataDword,
+                vec![
+                    Argument("a".to_string()),
+                    Argument("b".to_string()),
+                    Argument("c".to_string()),
+                ]
+            ),
+            parse_directive(".dword a,b,c").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Data(
+                DataDirective::DataQword,
+                vec![
+                    Argument("a".to_string()),
+                    Argument("b".to_string()),
+                    Argument("c".to_string()),
+                ]
+            ),
+            parse_directive(".qword a,b,c").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Data(
+                DataDirective::DataMword,
+                vec![
+                    Argument("a".to_string()),
+                    Argument("b".to_string()),
+                    Argument("c".to_string()),
+                ]
+            ),
+            parse_directive(".mword a,b,c").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Data(
+                DataDirective::DataByte,
+                vec![
+                    Argument("a".to_string()),
+                    Argument("b".to_string()),
+                    Argument("c".to_string()),
+                ]
+            ),
+            parse_directive(".int8 a,b,c").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Data(
+                DataDirective::DataWord,
+                vec![
+                    Argument("a".to_string()),
+                    Argument("b".to_string()),
+                    Argument("c".to_string()),
+                ]
+            ),
+            parse_directive(".int16 a,b,c").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Data(
+                DataDirective::DataDword,
+                vec![
+                    Argument("a".to_string()),
+                    Argument("b".to_string()),
+                    Argument("c".to_string()),
+                ]
+            ),
+            parse_directive(".int32 a,b,c").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Data(
+                DataDirective::DataQword,
+                vec![
+                    Argument("a".to_string()),
+                    Argument("b".to_string()),
+                    Argument("c".to_string()),
+                ]
+            ),
+            parse_directive(".int64 a,b,c").unwrap().1,
+        );
+        assert_eq!(
+            Directive::Data(
+                DataDirective::DataMword,
+                vec![
+                    Argument("a".to_string()),
+                    Argument("b".to_string()),
+                    Argument("c".to_string()),
+                ]
+            ),
+            parse_directive(".mint a,b,c").unwrap().1,
         );
     }
 }
