@@ -15,7 +15,6 @@ use somni_expr::{Context, TypeSet128};
 // labels only once defined.
 // Conditional jumps can use signed immediate variables.
 // Used variable can be undefined and they can be resolved later.
-// WARNING: Resolvement with values defined at resolvment not in occurrence! (BUG).
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct LabelDef(String);
@@ -672,25 +671,30 @@ fn resolve_expr<'a>(
     statements: &[Statement],
     old_hints: Option<&[HintOpSize]>,
     cur_hints: &mut Vec<HintOpSize>,
-    expr_ctx: &mut Context<'a, TypeSet128>,
     var_map: &mut HashMap<String, (i128, bool)>,
-    unresolved_map: &mut HashMap<usize, ExprDest>,
+    unresolved_map: &mut HashMap<usize, (ExprDest, HashMap<String, i128>)>,
     resolve_var_map: &mut HashMap<String, Vec<usize>>,
 ) -> Result<(), AssembleError> {
     assert_ne!(depth_count, 0);
     if let Some(unresolved_ids) = resolve_var_map.remove(resolved) {
         for unres_id in unresolved_ids {
             let mut do_remove = false;
-            if let Some(expr_dest) = unresolved_map.get_mut(&unres_id) {
+            if let Some((expr_dest, vmap)) = unresolved_map.get_mut(&unres_id) {
                 expr_dest.count -= 1;
                 if expr_dest.count == 0 {
                     // resolve
                     do_remove = true;
                 }
+                vmap.insert(resolved.clone(), value);
             }
             if do_remove {
-                let expr_dest = unresolved_map.remove(&unres_id).unwrap();
+                let (expr_dest, vmap) = unresolved_map.remove(&unres_id).unwrap();
+
+                let mut expr_ctx = Context::<TypeSet128>::new_with_types();
                 expr_ctx.add_variable::<i128>("__pc__", expr_dest.pc);
+                for (var, value) in vmap {
+                    expr_ctx.add_variable(&var, value);
+                }
                 let (expr, chp) = get_expr_dest(statements, expr_dest);
                 let new_res_val = expr_ctx.evaluate::<i128>(expr).unwrap();
                 let new_hint = apply_changes(
@@ -732,7 +736,6 @@ fn resolve_expr<'a>(
                         statements,
                         old_hints,
                         cur_hints,
-                        expr_ctx,
                         var_map,
                         unresolved_map,
                         resolve_var_map,
@@ -751,7 +754,7 @@ fn pass_assemble(
     // value - (value, label) - if label true then label.
     let mut var_map = HashMap::<String, (i128, bool)>::new();
     // key - unresolved id, value - expression destination
-    let mut unresolved_map = HashMap::<usize, ExprDest>::new();
+    let mut unresolved_map = HashMap::<usize, (ExprDest, HashMap<String, i128>)>::new();
     // resolve var map: key - variable to resolve,
     // value - list of indices of unresolved expression
     let mut resolve_var_map = HashMap::<String, Vec<usize>>::new();
