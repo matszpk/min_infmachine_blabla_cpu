@@ -1,11 +1,11 @@
-use std::collections::BTreeMap;
+use std::collections::HashSet;
 use std::env;
 use std::fmt::Debug;
 use std::fs;
 
 use nom::{
-    IResult, branch::*, bytes::complete as bc, character::complete as cc, character::*,
-    combinator::*, error::*, multi::*, sequence::*,
+    IResult, branch::*, bytes::complete as bc, character::complete as cc, combinator::*, error::*,
+    multi::*, sequence::*,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -398,6 +398,13 @@ fn data_directive(input: &str) -> VOIResult<DataDirective> {
     )(input)
 }
 
+fn parse_source_code(input: &str) -> VOIResult<Vec<Statement>> {
+    all_consuming(terminated(
+        many0(preceded(empty_or_comment, parse_statement)),
+        empty_or_comment,
+    ))(input)
+}
+
 fn parse_directive(input: &str) -> VOIResult<Directive> {
     context(
         "directive",
@@ -432,6 +439,21 @@ fn parse_directive(input: &str) -> VOIResult<Directive> {
                 |(dir, a)| Directive::Data(dir, a),
             ),
         )),
+    )(input)
+}
+
+fn parse_statement(input: &str) -> VOIResult<Statement> {
+    context(
+        "statement",
+        terminated(
+            alt((
+                map(parse_label_def, |stmt| Statement::LabelDef(stmt)),
+                map(parse_variable_def, |stmt| Statement::VariableDef(stmt)),
+                map(parse_directive, |stmt| Statement::Directive(stmt)),
+                map(parse_instruction, |stmt| Statement::Instr(stmt)),
+            )),
+            cut(pair(cc::space0, cc::line_ending)),
+        ),
     )(input)
 }
 
@@ -828,6 +850,47 @@ mod tests {
             parse_directive(".mint a,b,c").unwrap().1,
         );
     }
+
+    #[test]
+    fn test_parse_statement() {
+        assert_eq!(
+            Statement::Instr(Instruction::MovIndInstr {
+                a: Operand("xx + b".to_string()),
+                b: Operand("yy + c".to_string())
+            }),
+            parse_statement("mov [[xx + b]], [[yy + c]]\n").unwrap().1,
+        );
+        assert_eq!(
+            Statement::Instr(Instruction::RelInstr {
+                mnem: RelMnemonic::InstrBcc,
+                a: Operand("ddc   ".to_string()),
+            }),
+            parse_statement("   bcc   ddc   \n").unwrap().1,
+        );
+        assert_eq!(
+            Statement::LabelDef(LabelDef("llcc".to_string())),
+            parse_statement("   llcc:   \n").unwrap().1,
+        );
+        assert_eq!(
+            Statement::VariableDef(VariableDef("lol".to_string(), "z*5 - 7   ".to_string())),
+            parse_statement("   lol = z*5 - 7   \n").unwrap().1,
+        );
+        assert_eq!(
+            Statement::VariableDef(VariableDef("lol".to_string(), "z*5 - 7".to_string())),
+            parse_statement("lol=z*5 - 7\n").unwrap().1,
+        );
+        assert_eq!(
+            Statement::Directive(Directive::Data(
+                DataDirective::DataDword,
+                vec![
+                    Argument("a".to_string()),
+                    Argument("b".to_string()),
+                    Argument("c".to_string()),
+                ]
+            )),
+            parse_statement(".int32 a,b,c\n").unwrap().1,
+        );
+    }
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -838,23 +901,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let input_path = &arg_tbl[0];
         let output_path = &arg_tbl[1];
         let input = fs::read_to_string(input_path)?;
-        // match parse_source_code(&input) {
-        //     Ok((_, stmts)) => {
-        //         fs::write(output_path, assemble(&stmts)?)?;
-        //     }
-        //     Err(e) => {
-        //         match e {
-        //             nom::Err::Error(e) | nom::Err::Failure(e) => {
-        //                 eprintln!("{}", convert_error(input.as_str(), e));
-        //                 return Err("Failure while parsing".into());
-        //             }
-        //             e => {
-        //                 eprintln!("{}", e);
-        //                 return Err("Failure while parsing".into());
-        //             }
-        //         };
-        //     }
-        // }
+        match parse_source_code(&input) {
+            Ok((_, stmts)) => {
+                // fs::write(output_path, assemble(&stmts)?)?;
+            }
+            Err(e) => {
+                // match e {
+                //     nom::Err::Error(e) | nom::Err::Failure(e) => {
+                //         eprintln!("{}", convert_error(input.as_str(), e));
+                //         return Err("Failure while parsing".into());
+                //     }
+                //     e => {
+                //         eprintln!("{}", e);
+                //         return Err("Failure while parsing".into());
+                //     }
+                // };
+            }
+        }
     } else {
         eprintln!("Usage: blabla_cpu_asm input output");
     }
