@@ -588,11 +588,11 @@ fn apply_changes(
                 if value >= 0 {
                     (value << 1) as u128
                 } else {
-                    ((-value - 1) | 1) as u128
+                    (((-value - 1) << 1) | 1) as u128
                 }
             };
             let req_bits = 128 - value.leading_zeros();
-            let nibble_count = u8::try_from((req_bits + 2) / 3).unwrap();
+            let nibble_count = std::cmp::max(u8::try_from((req_bits + 2) / 3).unwrap(), 1);
             for i in 0..old_nibble_count {
                 let cur_pos = code_pos.checked_add(i as i128).unwrap();
                 let cur_cp = usize::try_from(cur_pos >> 1).unwrap();
@@ -603,7 +603,7 @@ fn apply_changes(
                 if (cur_pos & 1) != 0 {
                     code[cur_cp] = (code[cur_cp] & 15) | (nibble_val << 4);
                 } else {
-                    code[cur_cp] = (code[cur_cp] & 0xf) | nibble_val;
+                    code[cur_cp] = (code[cur_cp] & 0xf0) | nibble_val;
                 }
             }
             if old_nibble_count == nibble_count {
@@ -1331,8 +1331,30 @@ mod tests {
             apply_changes_helper(16, vec![0, 0, 0, 0, 0], 4, ChangePlace::InstrImm, 3, None)
         );
         assert_eq!(
+            (vec![0, 0, 0x2b, 0, 0], None),
+            apply_changes_helper(
+                16,
+                vec![0, 0, 0x23, 0, 0],
+                4,
+                ChangePlace::InstrImm,
+                3,
+                None
+            )
+        );
+        assert_eq!(
             (vec![0, 0, 0xb0, 0, 0], None),
             apply_changes_helper(16, vec![0, 0, 0, 0, 0], 5, ChangePlace::InstrImm, 3, None)
+        );
+        assert_eq!(
+            (vec![0, 0, 0xb3, 0, 0], None),
+            apply_changes_helper(
+                16,
+                vec![0, 0, 0x23, 0, 0],
+                5,
+                ChangePlace::InstrImm,
+                3,
+                None
+            )
         );
         assert_eq!(
             (vec![0, 0, 0xd0, 0, 0], Some(2)),
@@ -1358,6 +1380,77 @@ mod tests {
                 ChangePlace::InstrImm,
                 0o34701,
                 Some(5)
+            )
+        );
+        assert_eq!(
+            (vec![0, 0, 0xd8, 0, 0], None),
+            apply_changes_helper(
+                16,
+                vec![0, 0, 0xdd, 0, 0],
+                4,
+                ChangePlace::InstrImm,
+                0,
+                None
+            )
+        );
+        assert_eq!(
+            (vec![0, 0, 0x80, 0, 0], None),
+            apply_changes_helper(16, vec![0, 0, 0, 0, 0], 5, ChangePlace::InstrRel, 6, None)
+        );
+        assert_eq!(
+            (vec![0, 0, 0xe0, 0, 0], None),
+            apply_changes_helper(16, vec![0, 0, 0, 0, 0], 5, ChangePlace::InstrRel, 9, None)
+        );
+        assert_eq!(
+            (vec![0, 0, 0x90, 0, 0], None),
+            apply_changes_helper(16, vec![0, 0, 0, 0, 0], 5, ChangePlace::InstrRel, 5, None)
+        );
+        assert_eq!(
+            (vec![0, 0, 0xb0, 0, 0], None),
+            apply_changes_helper(16, vec![0, 0, 0, 0, 0], 5, ChangePlace::InstrRel, 4, None)
+        );
+        assert_eq!(
+            (vec![0, 0, 0, 10, 0], None),
+            apply_changes_helper(
+                16,
+                vec![0, 0, 0, 0, 0],
+                5,
+                ChangePlace::InstrRel,
+                15,
+                Some(2)
+            )
+        );
+        assert_eq!(
+            (vec![0, 0, 0x20, 10, 0], None),
+            apply_changes_helper(
+                16,
+                vec![0, 0, 0, 0, 0],
+                5,
+                ChangePlace::InstrRel,
+                16,
+                Some(2)
+            )
+        );
+        assert_eq!(
+            (vec![0, 0, 0xa2, 0, 0], None),
+            apply_changes_helper(
+                16,
+                vec![0, 0, 0, 0, 0],
+                4,
+                ChangePlace::InstrRel,
+                15,
+                Some(2)
+            )
+        );
+        assert_eq!(
+            (vec![0, 0, 0x93, 0, 0], None),
+            apply_changes_helper(
+                16,
+                vec![0, 0, 0, 0, 0],
+                4,
+                ChangePlace::InstrRel,
+                0,
+                Some(2)
             )
         );
     }
