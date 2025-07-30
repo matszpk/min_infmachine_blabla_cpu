@@ -467,13 +467,35 @@ enum AssembleError {
     FirstNotBits,
 }
 
-fn assemble(statements: &[Statement]) -> Result<Vec<u8>, AssembleError> {
+struct HintRelJump(usize, u8);
+
+fn pass_assemble(
+    statements: &[Statement],
+    hints: &[HintRelJump],
+) -> Result<(Vec<u8>, Vec<HintRelJump>), AssembleError> {
     let mut label_map = HashSet::<String>::new();
     let mut count = 0;
+    Ok((vec![0], vec![]))
+}
+
+fn assemble(statements: &[Statement]) -> Result<Vec<u8>, AssembleError> {
     if !statements.is_empty() {
         if !matches!(statements[0], Statement::Directive(Directive::Bits(_))) {
             return Err(AssembleError::FirstNotBits);
         }
+    }
+    let mut old_out: Option<Vec<u8>> = None;
+    let mut old_hints = vec![];
+    loop {
+        let (new_out, new_hints) = pass_assemble(statements, &old_hints)?;
+        if let Some(old_out) = old_out {
+            if old_out == new_out {
+                // if final pass
+                break;
+            }
+        }
+        old_out = Some(new_out);
+        old_hints = new_hints;
     }
     Ok(vec![0])
 }
