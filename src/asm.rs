@@ -505,7 +505,7 @@ struct ExprDest {
     stmt_no: usize,
     arg_no: usize,
     count: usize,
-    pc: i128, // position for instruction
+    pc: i128,     // position for instruction
     arg_pc: i128, // position for argument
 }
 
@@ -580,9 +580,11 @@ fn apply_changes(
     match place {
         ChangePlace::Var => None,
         ChangePlace::InstrImm | ChangePlace::InstrRel => {
+            let old_nibble_count = old_nibble_count.unwrap_or(1);
             let value = if place == ChangePlace::InstrImm {
                 value as u128
             } else {
+                let value = value - code_pos + i128::from(old_nibble_count);
                 if value >= 0 {
                     (value << 1) as u128
                 } else {
@@ -591,7 +593,6 @@ fn apply_changes(
             };
             let req_bits = 128 - value.leading_zeros();
             let nibble_count = u8::try_from((req_bits + 2) / 3).unwrap();
-            let old_nibble_count = old_nibble_count.unwrap_or(1);
             for i in 0..old_nibble_count {
                 let cur_pos = code_pos.checked_add(i as i128).unwrap();
                 let cur_cp = usize::try_from(cp >> 1).unwrap();
@@ -661,6 +662,7 @@ fn apply_changes(
 }
 
 fn resolve_expr<'a>(
+    bits: usize,
     depth_count: usize,
     resolved: &String,
     value: i128,
@@ -1247,6 +1249,82 @@ mod tests {
         assert_eq!(
             to_string_helper(["ax", "b", "czz"]),
             extract_vars_from_expr(" ax  *  b  / czz + ax  ")
+        );
+    }
+
+    fn apply_changes_helper(
+        bits: usize,
+        mut code: Vec<u8>,
+        code_pos: i128,
+        place: ChangePlace,
+        value: i128,
+        old_nibble_count: Option<u8>,
+    ) -> (Vec<u8>, Option<u8>) {
+        let p = apply_changes(bits, &mut code, code_pos, place, value, old_nibble_count);
+        (code, p)
+    }
+
+    #[test]
+    fn test_apply_changes() {
+        assert_eq!(
+            (vec![0, 0, 212, 0, 0], None),
+            apply_changes_helper(16, vec![0, 0, 0, 0, 0], 4, ChangePlace::Byte, -44, None)
+        );
+        assert_eq!(
+            (vec![0, 0, 229, 17, 0], None),
+            apply_changes_helper(16, vec![0, 0, 0, 0, 0], 4, ChangePlace::Word, 4581, None)
+        );
+        assert_eq!(
+            (vec![0, 0, 0xd7, 0xf8, 0], None),
+            apply_changes_helper(
+                16,
+                vec![0, 0, 229, 17, 0],
+                4,
+                ChangePlace::Word,
+                -1833,
+                None
+            )
+        );
+        assert_eq!(
+            (vec![0, 0, 0, 0xca, 0xdb, 0xfa, 0, 0], None),
+            apply_changes_helper(16, vec![0; 8], 6, ChangePlace::Dword, 0xfadbca, None)
+        );
+        assert_eq!(
+            (
+                vec![
+                    0, 0, 0, 0, 0, 0xcc, 0x23, 0xca, 0xdb, 0x75, 0x09, 0x12, 0xe2, 0, 0, 0
+                ],
+                None
+            ),
+            apply_changes_helper(
+                16,
+                vec![0; 16],
+                10,
+                ChangePlace::Qword,
+                0xe2120975dbca23cc,
+                None
+            )
+        );
+        assert_eq!(
+            (
+                vec![
+                    0, 0, 0, 0, 0, 0x77, 0x66, 0x45, 0x45, 0x23, 0x01, 0xa1, 0xcc, 0xcc, 0x23,
+                    0xca, 0xdb, 0x75, 0x09, 0x12, 0xe2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                ],
+                None
+            ),
+            apply_changes_helper(
+                16,
+                vec![0; 32],
+                10,
+                ChangePlace::Oword,
+                0xe2120975dbca23cc_cca1012345456677u128 as i128,
+                None
+            )
+        );
+        assert_eq!(
+            (vec![0, 0, 0, 0xca, 0xdb, 0, 0, 0], None),
+            apply_changes_helper(16, vec![0; 8], 6, ChangePlace::Mword, 0xdbca, None)
         );
     }
 }
