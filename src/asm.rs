@@ -8,6 +8,8 @@ use nom::{
     multi::*, sequence::*,
 };
 
+use somni_expr::{Context, TypeSet128};
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct LabelDef(String);
 
@@ -495,14 +497,210 @@ fn extract_vars_from_expr(expr: &str) -> Vec<String> {
     vars
 }
 
-struct HintRelJump(usize, u8);
+// statement number, argument number, required length in 4-bit words.
+struct HintOpSize(usize, u8, u8);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ExprDest {
+    stmt_no: usize,
+    arg_no: usize,
+    count: usize,
+    pc: i128,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum ChangePlace {
+    Var,
+    InstrImm,
+    InstrRel,
+    Byte,
+    Word,
+    Dword,
+    Qword,
+    Oword,
+    Mword,
+}
+
+fn get_expr_dest(statements: &[Statement], dest: ExprDest) -> (&str, ChangePlace) {
+    match &statements[dest.stmt_no] {
+        Statement::VariableDef(VariableDef(name, val)) => (&val, ChangePlace::Var),
+        Statement::Directive(Directive::Data(t, v)) => match t {
+            DataDirective::DataByte => (&v[dest.arg_no].0, ChangePlace::Byte),
+            DataDirective::DataWord => (&v[dest.arg_no].0, ChangePlace::Word),
+            DataDirective::DataDword => (&v[dest.arg_no].0, ChangePlace::Dword),
+            DataDirective::DataQword => (&v[dest.arg_no].0, ChangePlace::Qword),
+            DataDirective::DataOword => (&v[dest.arg_no].0, ChangePlace::Oword),
+            DataDirective::DataMword => (&v[dest.arg_no].0, ChangePlace::Mword),
+        },
+        Statement::Instr(instr) => match instr {
+            Instruction::MovIndInstr { a, b } => {
+                if dest.arg_no == 0 {
+                    (&a.0, ChangePlace::InstrImm)
+                } else {
+                    (&b.0, ChangePlace::InstrImm)
+                }
+            }
+            Instruction::MovImmInstr { a, b } => {
+                if dest.arg_no == 0 {
+                    (&a.0, ChangePlace::InstrImm)
+                } else {
+                    (&b.0, ChangePlace::InstrImm)
+                }
+            }
+            Instruction::Abs2Instr { a, b, .. } => {
+                if dest.arg_no == 0 {
+                    (&a.0, ChangePlace::InstrImm)
+                } else {
+                    (&b.0, ChangePlace::InstrImm)
+                }
+            }
+            Instruction::AbsInstr { a, .. } => (&a.0, ChangePlace::InstrImm),
+            Instruction::RelInstr { a, .. } => (&a.0, ChangePlace::InstrRel),
+            Instruction::ImmInstr { a, .. } => (&a.0, ChangePlace::InstrImm),
+            _ => {
+                panic!("Unsupported!");
+            }
+        },
+        _ => {
+            panic!("Unsupported!");
+        }
+    }
+}
+
+fn apply_changes(
+    bits: usize,
+    code: &mut Vec<u8>,
+    code_pos: i128,
+    place: ChangePlace,
+    value: i128,
+    old_nibble_count: Option<u8>,
+) -> Option<u8> {
+    let cp = usize::try_from(code_pos >> 1).unwrap();
+    match place {
+        ChangePlace::Var => None,
+        ChangePlace::InstrImm | ChangePlace::InstrRel => {
+            let value = if place == ChangePlace::InstrImm {
+                value as u128
+            } else {
+                if value >= 0 {
+                    (value << 1) as u128
+                } else {
+                    ((-value - 1) | 1) as u128
+                }
+            };
+            let req_bits = 128 - value.leading_zeros();
+            let nibble_count = u8::try_from((req_bits + 2) / 3).unwrap();
+            let old_nibble_count = old_nibble_count.unwrap_or(1);
+            for i in 0..old_nibble_count {
+                let cur_pos = code_pos.checked_add(i as i128).unwrap();
+                let cur_cp = usize::try_from(cp >> 1).unwrap();
+                let nibble_val = u8::try_from(
+                    ((value >> 3 * i) & 7) | if i + 1 == old_nibble_count { 8 } else { 0 },
+                )
+                .unwrap();
+                if (cur_pos & 1) != 0 {
+                    code[cur_cp] = (code[cur_cp] & 15) | (nibble_val << 4);
+                } else {
+                    code[cur_cp] = (code[cur_cp] & 0xf) | nibble_val;
+                }
+            }
+            if old_nibble_count == nibble_count {
+                None
+            } else {
+                Some(nibble_count)
+            }
+        }
+        ChangePlace::Byte => {
+            assert_eq!(0, code_pos & 1);
+            code[cp] = u8::try_from(value & 0xff).unwrap();
+            None
+        }
+        ChangePlace::Word => {
+            assert_eq!(0, code_pos & 1);
+            let bytes = u16::try_from(value & 0xffff).unwrap().to_le_bytes();
+            code[cp] = bytes[0];
+            code[cp + 1] = bytes[1];
+            None
+        }
+        ChangePlace::Dword => {
+            assert_eq!(0, code_pos & 1);
+            let bytes = u32::try_from(value & ((1i128 << 32) - 1))
+                .unwrap()
+                .to_le_bytes();
+            code[cp..cp + 4].copy_from_slice(&bytes);
+            None
+        }
+        ChangePlace::Qword => {
+            assert_eq!(0, code_pos & 1);
+            let bytes = u64::try_from(value & ((1i128 << 64) - 1))
+                .unwrap()
+                .to_le_bytes();
+            code[cp..cp + 8].copy_from_slice(&bytes);
+            None
+        }
+        ChangePlace::Oword => {
+            assert_eq!(0, code_pos & 1);
+            let bytes = (value as u128).to_le_bytes();
+            code[cp..cp + 16].copy_from_slice(&bytes);
+            None
+        }
+        ChangePlace::Mword => {
+            assert_eq!(0, code_pos & 1);
+            let len = bits >> 3;
+            let mask = if bits < 128 {
+                (1u128 << bits) - 1
+            } else {
+                u128::MAX
+            };
+            let bytes = ((value as u128) & mask).to_le_bytes();
+            code[cp..cp + len].copy_from_slice(&bytes[0..len]);
+            None
+        }
+    }
+}
+
+fn resolve_expr<'a>(
+    depth_count: usize,
+    resolved: &String,
+    value: i128,
+    code: &mut Vec<u8>,
+    statements: &[Statement],
+    cur_hints: &[HintOpSize],
+    expr_ctx: &mut Context<'a, TypeSet128>,
+    var_map: &mut HashMap<String, (i128, bool)>,
+    unresolved_map: &mut HashMap<usize, ExprDest>,
+    resolve_var_map: &mut HashMap<String, Vec<usize>>,
+) -> Result<(), AssembleError> {
+    if let Some(unresolved_ids) = resolve_var_map.remove(resolved) {
+        for unres_id in unresolved_ids {
+            let mut do_remove = false;
+            if let Some(expr_dest) = unresolved_map.get_mut(&unres_id) {
+                expr_dest.count -= 1;
+                if expr_dest.count == 0 {
+                    // resolve
+                    do_remove = true;
+                }
+            }
+            if do_remove {
+                unresolved_map.remove(&unres_id);
+                //let new_res_val = expr_ctx.evaluate::<i128>();
+            }
+        }
+    }
+    Ok(())
+}
 
 fn pass_assemble(
     statements: &[Statement],
-    hints: &[HintRelJump],
-) -> Result<(Vec<u8>, Vec<HintRelJump>), AssembleError> {
+    hints: &[HintOpSize],
+) -> Result<(Vec<u8>, Vec<HintOpSize>), AssembleError> {
     // value - (value, label) - if label true then label.
     let mut var_map = HashMap::<String, (i128, bool)>::new();
+    // key - unresolved id, value - expression destination
+    let mut unresolved_map = HashMap::<usize, ExprDest>::new();
+    // resolve var map: key - variable to resolve,
+    // value - list of indices of unresolved expression
+    let mut resolve_var_map = HashMap::<String, Vec<usize>>::new();
     var_map.insert("__pc__".to_string(), (0, true));
     // count counts nibbles (4-bit words)
     let mut count: i128 = 0;
@@ -516,7 +714,7 @@ fn pass_assemble(
             Statement::Instr(instr) => {}
         }
         if hint_count < hints.len() {
-            if hints[hint_count].0 > si {
+            while hints[hint_count].0 > si {
                 // go to next hint
                 hint_count += 1;
             }
