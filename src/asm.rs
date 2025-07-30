@@ -273,8 +273,8 @@ fn impl_mnemonic(input: &str) -> VOIResult<ImplMnemonic> {
             value(ImplMnemonic::InstrRet, bc::tag("ret")),
             value(ImplMnemonic::InstrClc, bc::tag("clc")),
             value(ImplMnemonic::InstrSec, bc::tag("sec")),
-            value(ImplMnemonic::InstrStop, bc::tag("stop")),
             value(ImplMnemonic::InstrStop2, bc::tag("stop2")),
+            value(ImplMnemonic::InstrStop, bc::tag("stop")),
         )),
     )(input)
 }
@@ -328,17 +328,9 @@ fn parse_instruction(input: &str) -> VOIResult<Instruction> {
             ),
             map(
                 tuple((
-                    preceded(cc::space0, bc::tag("mov")),
-                    preceded(cc::space0, abs_operand),
-                    preceded(parse_comma, imm_operand),
-                )),
-                |(_, a, b)| Instruction::MovImmInstr { a, b },
-            ),
-            map(
-                tuple((
                     preceded(cc::space0, abs2_mnemonic),
-                    preceded(cc::space0, ind_operand),
-                    preceded(parse_comma, ind_operand),
+                    preceded(cc::space0, abs_operand),
+                    preceded(parse_comma, abs_operand),
                 )),
                 |(mnem, a, b)| Instruction::Abs2Instr { mnem, a, b },
             ),
@@ -358,6 +350,14 @@ fn parse_instruction(input: &str) -> VOIResult<Instruction> {
             ),
             map(
                 tuple((
+                    preceded(cc::space0, bc::tag("mov")),
+                    preceded(cc::space0, abs_operand),
+                    preceded(parse_comma, imm_operand),
+                )),
+                |(_, a, b)| Instruction::MovImmInstr { a, b },
+            ),
+            map(
+                tuple((
                     preceded(cc::space0, imm_mnemonic),
                     preceded(cc::space0, imm_operand),
                 )),
@@ -368,6 +368,230 @@ fn parse_instruction(input: &str) -> VOIResult<Instruction> {
             }),
         )),
     )(input)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_instruction() {
+        assert_eq!(
+            Instruction::MovIndInstr {
+                a: Operand("xx + b".to_string()),
+                b: Operand("yy + c".to_string())
+            },
+            parse_instruction("mov [[xx + b]], [[yy + c]]").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::MovIndInstr {
+                a: Operand("xx + b  ".to_string()),
+                b: Operand("yy + c  ".to_string())
+            },
+            parse_instruction("  mov   [[  xx + b  ]]  , [[  yy + c  ]]   ")
+                .unwrap()
+                .1,
+        );
+        assert_eq!(
+            Instruction::Abs2Instr {
+                mnem: Abs2Mnemonic::InstrXor,
+                a: Operand("xx * b".to_string()),
+                b: Operand("yy + c".to_string())
+            },
+            parse_instruction("xor [xx * b], [yy + c]").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::Abs2Instr {
+                mnem: Abs2Mnemonic::InstrXor,
+                a: Operand("xx * b   ".to_string()),
+                b: Operand("yy + c  ".to_string())
+            },
+            parse_instruction("  xor   [   xx * b   ]   , [  yy + c  ]    ")
+                .unwrap()
+                .1,
+        );
+        assert_eq!(
+            Instruction::Abs2Instr {
+                mnem: Abs2Mnemonic::InstrAdc,
+                a: Operand("xx * b".to_string()),
+                b: Operand("yy + c".to_string())
+            },
+            parse_instruction("adc [xx * b], [yy + c]").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::Abs2Instr {
+                mnem: Abs2Mnemonic::InstrSbc,
+                a: Operand("xx * b".to_string()),
+                b: Operand("yy + c".to_string())
+            },
+            parse_instruction("sbc [xx * b], [yy + c]").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::Abs2Instr {
+                mnem: Abs2Mnemonic::InstrAnd,
+                a: Operand("xx * b".to_string()),
+                b: Operand("yy + c".to_string())
+            },
+            parse_instruction("and [xx * b], [yy + c]").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::Abs2Instr {
+                mnem: Abs2Mnemonic::InstrOr,
+                a: Operand("xx * b".to_string()),
+                b: Operand("yy + c".to_string())
+            },
+            parse_instruction("or [xx * b], [yy + c]").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::Abs2Instr {
+                mnem: Abs2Mnemonic::InstrMov,
+                a: Operand("xx * b".to_string()),
+                b: Operand("yy + c".to_string())
+            },
+            parse_instruction("mov [xx * b], [yy + c]").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::MovImmInstr {
+                a: Operand("xx * b".to_string()),
+                b: Operand("yy + c".to_string())
+            },
+            parse_instruction("mov [xx * b], yy + c").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::MovImmInstr {
+                a: Operand("xx * b".to_string()),
+                b: Operand("yy + c   ".to_string())
+            },
+            parse_instruction("   mov[xx * b],yy + c   ").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::RelInstr {
+                mnem: RelMnemonic::InstrBcc,
+                a: Operand("ddc".to_string()),
+            },
+            parse_instruction("bcc ddc").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::RelInstr {
+                mnem: RelMnemonic::InstrBcc,
+                a: Operand("ddc   ".to_string()),
+            },
+            parse_instruction("   bcc   ddc   ").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::RelInstr {
+                mnem: RelMnemonic::InstrBne,
+                a: Operand("ddc".to_string()),
+            },
+            parse_instruction("bne ddc").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::AbsInstr {
+                mnem: AbsMnemonic::InstrPush,
+                a: Operand("af/df".to_string()),
+            },
+            parse_instruction("push [af/df]").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::AbsInstr {
+                mnem: AbsMnemonic::InstrPush,
+                a: Operand("af/df".to_string()),
+            },
+            parse_instruction("   push[af/df]   ").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::AbsInstr {
+                mnem: AbsMnemonic::InstrJmp,
+                a: Operand("af/df".to_string()),
+            },
+            parse_instruction("jmp [af/df]").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::AbsInstr {
+                mnem: AbsMnemonic::InstrPop,
+                a: Operand("af/df".to_string()),
+            },
+            parse_instruction("pop [af/df]").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::AbsInstr {
+                mnem: AbsMnemonic::InstrRor,
+                a: Operand("af/df".to_string()),
+            },
+            parse_instruction("ror [af/df]").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::AbsInstr {
+                mnem: AbsMnemonic::InstrLdsp,
+                a: Operand("af/df".to_string()),
+            },
+            parse_instruction("ldsp [af/df]").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::AbsInstr {
+                mnem: AbsMnemonic::InstrWlen,
+                a: Operand("af/df".to_string()),
+            },
+            parse_instruction("wlen [af/df]").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::ImmInstr {
+                mnem: ImmMnemonic::InstrPush,
+                a: Operand("fgfgf".to_string()),
+            },
+            parse_instruction("push fgfgf").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::ImmInstr {
+                mnem: ImmMnemonic::InstrPush,
+                a: Operand("fgfgf    ".to_string()),
+            },
+            parse_instruction("  push   fgfgf    ").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::ImmInstr {
+                mnem: ImmMnemonic::InstrCall,
+                a: Operand("fgfgf".to_string()),
+            },
+            parse_instruction("call fgfgf").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::ImplInstr {
+                mnem: ImplMnemonic::InstrRet
+            },
+            parse_instruction("ret").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::ImplInstr {
+                mnem: ImplMnemonic::InstrRet
+            },
+            parse_instruction("   ret    ").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::ImplInstr {
+                mnem: ImplMnemonic::InstrClc
+            },
+            parse_instruction("clc").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::ImplInstr {
+                mnem: ImplMnemonic::InstrSec
+            },
+            parse_instruction("sec").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::ImplInstr {
+                mnem: ImplMnemonic::InstrStop
+            },
+            parse_instruction("stop").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::ImplInstr {
+                mnem: ImplMnemonic::InstrStop2
+            },
+            parse_instruction("stop2").unwrap().1,
+        );
+    }
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
