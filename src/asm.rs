@@ -134,7 +134,7 @@ fn identifier(input: &str) -> VIResult {
         "identifier",
         recognize(pair(
             alt((cc::alpha1, bc::tag("_"))),
-            many0_count(alt((cc::alphanumeric1, bc::tag("$"), bc::tag("_")))),
+            many0_count(alt((cc::alphanumeric1, bc::tag("_")))),
         )),
     )(input)
 }
