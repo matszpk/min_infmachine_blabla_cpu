@@ -460,12 +460,14 @@ fn parse_statement(input: &str) -> VOIResult<Statement> {
 
 #[derive(thiserror::Error, Debug)]
 enum AssembleError {
-    #[error("Unknown constant or register {0}")]
-    UnknownConstantOrRegister(String),
-    #[error("Unknown register {0}")]
-    UnknownRegister(String),
-    #[error("Unknown label {0}")]
-    UnknownLabel(String),
+    #[error("Unknown variable {0}")]
+    UnknownVariable(String),
+    #[error("Label already defined {0}")]
+    DefinedLabel(String),
+    #[error("Bad expression {0}: {1}")]
+    BadExpression(String, String),
+    #[error("Variable resolvement to deep")]
+    ResolvementTooDeep,
     #[error("First statement is not .bits")]
     FirstNotBits,
 }
@@ -675,7 +677,9 @@ fn resolve_expr<'a>(
     unresolved_map: &mut HashMap<usize, (ExprDest, HashMap<String, i128>)>,
     resolve_var_map: &mut HashMap<String, Vec<usize>>,
 ) -> Result<(), AssembleError> {
-    assert_ne!(depth_count, 0);
+    if depth_count == 0 {
+        return Err(AssembleError::ResolvementTooDeep);
+    }
     if let Some(unresolved_ids) = resolve_var_map.remove(resolved) {
         for unres_id in unresolved_ids {
             let mut do_remove = false;
@@ -696,7 +700,9 @@ fn resolve_expr<'a>(
                     expr_ctx.add_variable(&var, value);
                 }
                 let (expr, chp) = get_expr_dest(statements, expr_dest);
-                let new_res_val = expr_ctx.evaluate::<i128>(expr).unwrap();
+                let new_res_val = expr_ctx.evaluate::<i128>(expr).map_err(|e| {
+                    AssembleError::BadExpression(expr.to_string(), e.into_inner().to_string())
+                })?;
                 let new_hint = apply_changes(
                     bits,
                     code,
@@ -759,13 +765,21 @@ fn pass_assemble(
     // value - list of indices of unresolved expression
     let mut resolve_var_map = HashMap::<String, Vec<usize>>::new();
     var_map.insert("__pc__".to_string(), (0, true));
+    let mut expr_ctx = Context::<TypeSet128>::new_with_types();
+    expr_ctx.add_variable::<i128>("__pc__", 0);
     // count counts nibbles (4-bit words)
-    let mut count: i128 = 0;
+    let mut pc: i128 = 0;
     let mut hint_count = 0;
     // first pass
     for (si, stmt) in statements.into_iter().enumerate() {
+        expr_ctx.add_variable::<i128>("__pc__", pc);
         match stmt {
-            Statement::LabelDef(LabelDef(label)) => {}
+            Statement::LabelDef(LabelDef(label)) => {
+                if var_map.insert(label.clone(), (pc, true)).is_none() {
+                    expr_ctx.add_variable(label, pc);
+                } else {
+                }
+            }
             Statement::VariableDef(VariableDef(name, val)) => {}
             Statement::Directive(dir) => {}
             Statement::Instr(instr) => {}
