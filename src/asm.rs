@@ -10,6 +10,13 @@ use nom::{
 
 use somni_expr::{Context, TypeSet128};
 
+//
+// history of assignment:
+// labels only once defined.
+// Conditional jumps can use signed immediate variables.
+// Used variable can be undefined and they can be resolved later.
+// WARNING: Resolvement with values defined at resolvment not in occurrence! (BUG).
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct LabelDef(String);
 
@@ -120,12 +127,6 @@ enum Statement {
     Directive(Directive),
     Instr(Instruction),
 }
-
-//
-// history of assignment:
-// labels only once defined.
-// Conditional jumps can use signed immediate variables.
-// Used variable must be defined. Variables can be defined multiple times.
 
 // parser code
 type VIResult<'a> = IResult<&'a str, &'a str, VerboseError<&'a str>>;
