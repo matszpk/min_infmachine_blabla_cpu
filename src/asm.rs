@@ -401,13 +401,6 @@ fn data_directive(input: &str) -> VOIResult<DataDirective> {
     )(input)
 }
 
-fn parse_source_code(input: &str) -> VOIResult<Vec<Statement>> {
-    all_consuming(terminated(
-        many0(preceded(empty_or_comment, parse_statement)),
-        empty_or_comment,
-    ))(input)
-}
-
 fn parse_directive(input: &str) -> VOIResult<Directive> {
     context(
         "directive",
@@ -456,9 +449,27 @@ fn parse_statement(input: &str) -> VOIResult<Statement> {
                 map(parse_directive, |stmt| Statement::Directive(stmt)),
                 map(parse_instruction, |stmt| Statement::Instr(stmt)),
             )),
-            cut(pair(cc::space0, cc::line_ending)),
+            cut(alt((
+                value((), pair(cc::space0, cc::line_ending)),
+                value(
+                    (),
+                    tuple((
+                        cc::space0,
+                        cc::char('#'),
+                        cc::not_line_ending,
+                        cc::line_ending,
+                    )),
+                ),
+            ))),
         ),
     )(input)
+}
+
+fn parse_source_code(input: &str) -> VOIResult<Vec<Statement>> {
+    all_consuming(terminated(
+        many0(preceded(empty_or_comment, parse_statement)),
+        empty_or_comment,
+    ))(input)
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -1769,8 +1780,19 @@ mod tests {
             parse_statement("   bcc   ddc   \n").unwrap().1,
         );
         assert_eq!(
+            Statement::Instr(Instruction::RelInstr {
+                mnem: RelMnemonic::InstrBcc,
+                a: Operand("ddc  ".to_string()),
+            }),
+            parse_statement("   bcc   ddc  # alala DDD \n").unwrap().1,
+        );
+        assert_eq!(
             Statement::LabelDef(LabelDef("llcc".to_string())),
             parse_statement("   llcc:   \n").unwrap().1,
+        );
+        assert_eq!(
+            Statement::LabelDef(LabelDef("llcc".to_string())),
+            parse_statement("   llcc:# dki5!!!  \n").unwrap().1,
         );
         assert_eq!(
             Statement::VariableDef(VariableDef("lol".to_string(), "z*5  - 7   ".to_string())),
@@ -1790,6 +1812,17 @@ mod tests {
                 ]
             )),
             parse_statement(".int32 a,b,c\n").unwrap().1,
+        );
+        assert_eq!(
+            Statement::Directive(Directive::Data(
+                DataDirective::DataDword,
+                vec![
+                    Argument("a".to_string()),
+                    Argument("b".to_string()),
+                    Argument("c  ".to_string()),
+                ]
+            )),
+            parse_statement(".int32 a,b,c  # xkdd03011#r^\n").unwrap().1,
         );
     }
 
