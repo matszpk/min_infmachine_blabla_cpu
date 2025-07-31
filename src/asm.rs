@@ -483,7 +483,13 @@ enum AssembleError {
     BitsTooSmall(usize),
     #[error("Unresolved variables: {0:?}")]
     UnresolvedVars(Vec<String>),
+    #[error("Too many passes")]
+    TooManyPasses,
+    #[error("Operand too long: {0}")]
+    OperandTooLong(i128),
 }
+
+// TODO: Add detection of too long operands and return error.
 
 fn extract_vars_from_expr(expr: &str) -> Vec<String> {
     let mut vars = vec![];
@@ -1137,14 +1143,13 @@ fn pass_assemble(
                             let (value, nibble_count) = if rel {
                                 // if relative address
                                 let mut nibble_count = 1;
-                                let mut pc_value = 0;
+                                let rel_value = value - (pc + i128::from(nibble_count));
+                                let mut pc_value = if rel_value >= 0 {
+                                    (rel_value << 1) as u128
+                                } else {
+                                    (((-rel_value - 1) << 1) | 1) as u128
+                                };
                                 loop {
-                                    let rel_value = value - (pc + i128::from(nibble_count));
-                                    pc_value = if rel_value >= 0 {
-                                        (rel_value << 1) as u128
-                                    } else {
-                                        (((-rel_value - 1) << 1) | 1) as u128
-                                    };
                                     // find smallest nibble count for operand
                                     let req_bits = 128 - pc_value.leading_zeros();
                                     let new_nibble_count =
@@ -1154,6 +1159,12 @@ fn pass_assemble(
                                         break;
                                     }
                                     nibble_count = new_nibble_count;
+                                    let rel_value = value - (pc + i128::from(nibble_count));
+                                    pc_value = if rel_value >= 0 {
+                                        (rel_value << 1) as u128
+                                    } else {
+                                        (((-rel_value - 1) << 1) | 1) as u128
+                                    };
                                 }
                                 (pc_value as u128, nibble_count)
                             } else {
@@ -1273,6 +1284,8 @@ fn pass_assemble(
     Ok((code, new_hints))
 }
 
+const PASS_NUM: usize = 100;
+
 fn assemble(statements: &[Statement]) -> Result<Vec<u8>, AssembleError> {
     {
         let first_instr_dir = statements
@@ -1288,6 +1301,9 @@ fn assemble(statements: &[Statement]) -> Result<Vec<u8>, AssembleError> {
     let mut old_hints = vec![];
     let mut pass = 0;
     loop {
+        if pass >= PASS_NUM {
+            return Err(AssembleError::TooManyPasses);
+        }
         println!("Pass {}", pass);
         let (new_out, new_hints) = pass_assemble(statements, &old_hints)?;
         if let Some(old_out) = &old_out {
@@ -2203,9 +2219,7 @@ stop
         );
         // relative encoding
         assert_eq!(
-            Ok(vec![
-                0x2c, 0x91
-            ]),
+            Ok(vec![0x2c, 0x91]),
             assemble_helper(
                 r##".bits 32
         bcc 41
