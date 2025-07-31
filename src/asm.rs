@@ -2047,7 +2047,8 @@ stop
         assert_eq!(
             Ok(vec![
                 0xb0, 0x1e, 0xad, 0xd2, 0x3a, 0xad, 0xd4, 0x5a, 0xad, 0xd6, 0x7a, 0xda, 0xb8, 0xb9,
-                0xba, 0xcb, 0xfc
+                0xba, 0xcb, 0xfc, 0xfd, 0xbe, 0x0f, 0xfe, 0xe1, 0x2f, 0xfe, 0xf3, 0xf4, 0xf5, 0xf6,
+                0x7
             ]),
             assemble_helper(
                 r##".bits 16
@@ -2064,6 +2065,16 @@ stop
         pop [3]
         push 4
         bcc __pc__-2
+        bne __pc__-2
+        call 3
+        ror [6]
+        ldsp [6]
+        wlen [6]
+        ret
+        clc
+        sec
+        stop
+        stop2
 "##
             )
         );
