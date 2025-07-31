@@ -489,8 +489,6 @@ enum AssembleError {
     OperandTooLong(i128),
 }
 
-// TODO: Add detection of too long operands and return error.
-
 fn extract_vars_from_expr(expr: &str) -> Vec<String> {
     let mut vars = vec![];
     let mut chars = expr.chars();
@@ -2226,10 +2224,14 @@ stop
         );
         // relative encoding
         assert_eq!(
-            Ok(vec![0x2c, 0x91]),
+            Ok(vec![0x2c, 0x91, 0x0c, 0x17, 0xc9, 0xa7, 0x6c, 0x8]),
             assemble_helper(
                 r##".bits 32
         bcc 41
+        bcc 325
+        bcc 0
+        # to higher
+        bcc 12+3+3
 "##
             )
         );
