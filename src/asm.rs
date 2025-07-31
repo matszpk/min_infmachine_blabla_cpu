@@ -2235,6 +2235,18 @@ stop
 "##
             )
         );
+        assert_eq!(
+            Ok(vec![0x7f, 0xd, 0xbc, 0xd, 0x7b, 0x43, 0xb3, 0x2, 69, 0]),
+            assemble_helper(
+                r##".bits 32
+        a=3455
+        b=61
+        c=5
+        d=b+c
+        .word a, a+b, a*c, a/c, d+3
+"##
+            )
+        );
     }
 }
 
