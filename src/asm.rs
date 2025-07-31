@@ -796,7 +796,7 @@ fn pass_assemble(
     let mut pc: i128 = 0;
     let mut hint_count = 0;
     let mut unres_id = 0;
-    let mut bits = 1;
+    let mut bits = 1; // must be set
     let mut new_hints = vec![];
     let mut code = vec![];
     // first pass
@@ -894,9 +894,14 @@ fn pass_assemble(
 }
 
 fn assemble(statements: &[Statement]) -> Result<Vec<u8>, AssembleError> {
-    if !statements.is_empty() {
-        if !matches!(statements[0], Statement::Directive(Directive::Bits(_))) {
-            return Err(AssembleError::FirstNotBits);
+    {
+        let first_instr_dir = statements
+            .iter()
+            .find(|stmt| matches!(*stmt, Statement::Directive(_) | Statement::Instr(_)));
+        if let Some(stmt) = first_instr_dir {
+            if !matches!(stmt, Statement::Directive(Directive::Bits(_))) {
+                return Err(AssembleError::FirstNotBits);
+            }
         }
     }
     let mut old_out: Option<Vec<u8>> = None;
