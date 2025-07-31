@@ -483,6 +483,8 @@ enum AssembleError {
     BadOffset(i128),
     #[error("Bits too small {0}")]
     BitsTooSmall(usize),
+    #[error("Unresolved variables: {0:?}")]
+    UnresolvedVars(Vec<String>),
 }
 
 fn extract_vars_from_expr(expr: &str) -> Vec<String> {
@@ -1130,14 +1132,14 @@ fn pass_assemble(
                             let (value, nibble_count) = if rel {
                                 // if relative address
                                 let mut nibble_count = 1;
+                                let value = value - (pc + i128::from(nibble_count));
+                                let value = if value >= 0 {
+                                    (value << 1) as u128
+                                } else {
+                                    (((-value - 1) << 1) | 1) as u128
+                                };
                                 loop {
                                     // find smallest nibble count for operand
-                                    let value = value - (pc + i128::from(nibble_count));
-                                    let value = if value >= 0 {
-                                        (value << 1) as u128
-                                    } else {
-                                        (((-value - 1) << 1) | 1) as u128
-                                    };
                                     let req_bits = 128 - value.leading_zeros();
                                     let new_nibble_count =
                                         std::cmp::max(u8::try_from((req_bits + 2) / 3).unwrap(), 1);
@@ -1218,6 +1220,11 @@ fn pass_assemble(
                 }
             }
         }
+    }
+    if !resolve_var_map.is_empty() {
+        let mut unres = resolve_var_map.keys().cloned().collect::<Vec<_>>();
+        unres.sort();
+        return Err(AssembleError::UnresolvedVars(unres));
     }
     new_hints.sort();
     println!("Code: {:?}", code);
@@ -2040,7 +2047,7 @@ stop
         assert_eq!(
             Ok(vec![
                 0xb0, 0x1e, 0xad, 0xd2, 0x3a, 0xad, 0xd4, 0x5a, 0xad, 0xd6, 0x7a, 0xda, 0xb8, 0xb9,
-                0xba, 0xcb
+                0xba, 0xcb, 0xfc
             ]),
             assemble_helper(
                 r##".bits 16
@@ -2056,7 +2063,7 @@ stop
         jmp [3]
         pop [3]
         push 4
-        # bcc __pc__-2
+        bcc __pc__-2
 "##
             )
         );
