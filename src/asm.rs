@@ -465,8 +465,6 @@ fn parse_statement(input: &str) -> VOIResult<Statement> {
 enum AssembleError {
     #[error("Bad bits {0}")]
     BadBits(i128),
-    #[error("Unknown variable {0}")]
-    UnknownVariable(String),
     #[error("Label already defined {0}")]
     DefinedLabel(String),
     #[error("Bad expression {0}: {1}")]
@@ -1017,7 +1015,7 @@ fn pass_assemble(
                         match try_eval_expr(&var_map, &mut expr_ctx, expr) {
                             Ok(value) => {
                                 let mask = if entry_len < 16 {
-                                    1u128 << (entry_len * 8)
+                                    (1u128 << (entry_len * 8)) - 1
                                 } else {
                                     u128::MAX
                                 };
@@ -2040,6 +2038,41 @@ stop
             assemble_helper(
                 r##".bits 16
         mov [[3]], [[6]]
+"##
+            )
+        );
+        // directives
+        assert_eq!(
+            Ok(vec![
+                0xb0, 0xe, 77, 77, 77, 77, 77, 77, 0, 0, 0, 33, 154, 0, 0, 0, 32
+            ]),
+            assemble_helper(
+                r##".bits 16
+        mov [[3]], [[6]]
+        .skip 6, 77
+        .align 4, 22
+        .skip 3
+        .align 6, 33
+        .skip 1, 154
+        .align 4
+        .byte __pc__
+"##
+            )
+        );
+        assert_eq!(
+            Ok(vec![
+                0xb0, 0xe, 1, 2, 3, 0x94, 0xd4, 0xf2, 0x24, 0xd5, 0xd, 0x4b, 0x1, 0x44, 0x33, 0x22,
+                0x11, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11, 0, 0,
+               14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 3, 1, 0, 0
+            ]),
+            assemble_helper(
+                r##".bits 16
+        mov [[3]], [[6]]
+        .byte 1, 2, 3
+        .word 0xd494, 9458, 3541, 331
+        .dword 0x11223344
+        .qword 0x112233445566
+        .oword 0x0102030405060708090a0b0c0d0e
 "##
             )
         );
