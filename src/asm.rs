@@ -2260,10 +2260,15 @@ stop
             )
         );
         assert_eq!(
-            Ok(vec![0x3a, 0x3]),
+            Ok(vec![0x3a, 0x3, 100, 0, 30, 0]),
             assemble_helper(
                 r##".bits 32
-        .word a*b+c
+        x = 45
+        y = 51
+        .word a*b+c, a+b+x, y-b
+        # replacement, but at resolvment use older value
+        x = 111
+        y = 222
         a = 34
         # replacement, but at resolvment use older value
         a = 127
