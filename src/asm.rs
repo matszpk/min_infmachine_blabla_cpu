@@ -1652,6 +1652,44 @@ mod tests {
             )
         );
         assert_eq!(
+            (
+                vec![
+                    0, 0, 0, 0, 0, 0x77, 0x66, 0x45, 0x45, 0x23, 0x01, 0xa1, 0xcc, 0xcc, 0x23,
+                    0xca, 0xdb, 0x75, 0x09, 0x12, 0xe2, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+                    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0, 0, 0, 0, 0,
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+                ],
+                None
+            ),
+            apply_changes_helper(
+                256,
+                vec![0; 64],
+                10,
+                ChangePlace::Mword,
+                0xe2120975dbca23cc_cca1012345456677u128 as i128,
+                None
+            )
+        );
+        assert_eq!(
+            (
+                vec![
+                    0, 0, 0, 0, 0, 0x77, 0x66, 0x45, 0x45, 0x23, 0x01, 0xa1, 0xcc, 0xcc, 0x23,
+                    0xca, 0xdb, 0x75, 0x09, 0x12, 0x72, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                    0, 0, 0
+                ],
+                None
+            ),
+            apply_changes_helper(
+                256,
+                vec![0; 64],
+                10,
+                ChangePlace::Mword,
+                0x72120975dbca23cc_cca1012345456677u128 as i128,
+                None
+            )
+        );
+        assert_eq!(
             (vec![0, 0, 0, 0xca, 0xdb, 0, 0, 0], None),
             apply_changes_helper(16, vec![0; 8], 6, ChangePlace::Mword, 0xdbca, None)
         );
