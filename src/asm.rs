@@ -609,11 +609,7 @@ fn apply_changes(
                     code[cur_cp] = (code[cur_cp] & 0xf0) | nibble_val;
                 }
             }
-            if old_nibble_count == nibble_count {
-                None
-            } else {
-                Some(nibble_count)
-            }
+            Some(std::cmp::max(nibble_count, old_nibble_count))
         }
         ChangePlace::Byte => {
             assert_eq!(0, code_pos & 1);
@@ -1494,11 +1490,11 @@ mod tests {
             apply_changes_helper(16, vec![0; 8], 6, ChangePlace::Mword, 0xdbca, None)
         );
         assert_eq!(
-            (vec![0, 0, 11, 0, 0], None),
+            (vec![0, 0, 11, 0, 0], Some(1)),
             apply_changes_helper(16, vec![0, 0, 0, 0, 0], 4, ChangePlace::InstrImm, 3, None)
         );
         assert_eq!(
-            (vec![0, 0, 0x2b, 0, 0], None),
+            (vec![0, 0, 0x2b, 0, 0], Some(1)),
             apply_changes_helper(
                 16,
                 vec![0, 0, 0x23, 0, 0],
@@ -1509,11 +1505,11 @@ mod tests {
             )
         );
         assert_eq!(
-            (vec![0, 0, 0xb0, 0, 0], None),
+            (vec![0, 0, 0xb0, 0, 0], Some(1)),
             apply_changes_helper(16, vec![0, 0, 0, 0, 0], 5, ChangePlace::InstrImm, 3, None)
         );
         assert_eq!(
-            (vec![0, 0, 0xb3, 0, 0], None),
+            (vec![0, 0, 0xb3, 0, 0], Some(1)),
             apply_changes_helper(
                 16,
                 vec![0, 0, 0x23, 0, 0],
@@ -1523,12 +1519,24 @@ mod tests {
                 None
             )
         );
+        // force greatest length
+        assert_eq!(
+            (vec![0, 0, 0x83, 0, 0], Some(2)),
+            apply_changes_helper(
+                16,
+                vec![0, 0, 0, 0, 0],
+                4,
+                ChangePlace::InstrImm,
+                3,
+                Some(2)
+            )
+        );
         assert_eq!(
             (vec![0, 0, 0xd0, 0, 0], Some(2)),
             apply_changes_helper(16, vec![0, 0, 0, 0, 0], 5, ChangePlace::InstrImm, 53, None)
         );
         assert_eq!(
-            (vec![0, 0, 0x50, 0xe, 0], None),
+            (vec![0, 0, 0x50, 0xe, 0], Some(2)),
             apply_changes_helper(
                 16,
                 vec![0, 0, 0, 0, 0],
@@ -1539,7 +1547,7 @@ mod tests {
             )
         );
         assert_eq!(
-            (vec![0, 0, 0x00, 0x1, 0x47, 0xb, 0], None),
+            (vec![0, 0, 0x00, 0x1, 0x47, 0xb, 0], Some(5)),
             apply_changes_helper(
                 32,
                 vec![0, 0, 0, 0, 0, 0, 0],
@@ -1550,7 +1558,7 @@ mod tests {
             )
         );
         assert_eq!(
-            (vec![0, 0, 0xd8, 0, 0], None),
+            (vec![0, 0, 0xd8, 0, 0], Some(1)),
             apply_changes_helper(
                 16,
                 vec![0, 0, 0xdd, 0, 0],
@@ -1561,23 +1569,23 @@ mod tests {
             )
         );
         assert_eq!(
-            (vec![0, 0, 0x80, 0, 0], None),
+            (vec![0, 0, 0x80, 0, 0], Some(1)),
             apply_changes_helper(16, vec![0, 0, 0, 0, 0], 5, ChangePlace::InstrRel, 6, None)
         );
         assert_eq!(
-            (vec![0, 0, 0xe0, 0, 0], None),
+            (vec![0, 0, 0xe0, 0, 0], Some(1)),
             apply_changes_helper(16, vec![0, 0, 0, 0, 0], 5, ChangePlace::InstrRel, 9, None)
         );
         assert_eq!(
-            (vec![0, 0, 0x90, 0, 0], None),
+            (vec![0, 0, 0x90, 0, 0], Some(1)),
             apply_changes_helper(16, vec![0, 0, 0, 0, 0], 5, ChangePlace::InstrRel, 5, None)
         );
         assert_eq!(
-            (vec![0, 0, 0xb0, 0, 0], None),
+            (vec![0, 0, 0xb0, 0, 0], Some(1)),
             apply_changes_helper(16, vec![0, 0, 0, 0, 0], 5, ChangePlace::InstrRel, 4, None)
         );
         assert_eq!(
-            (vec![0, 0, 0, 10, 0], None),
+            (vec![0, 0, 0, 10, 0], Some(2)),
             apply_changes_helper(
                 16,
                 vec![0, 0, 0, 0, 0],
@@ -1588,7 +1596,7 @@ mod tests {
             )
         );
         assert_eq!(
-            (vec![0, 0, 0x20, 10, 0], None),
+            (vec![0, 0, 0x20, 10, 0], Some(2)),
             apply_changes_helper(
                 16,
                 vec![0, 0, 0, 0, 0],
@@ -1599,7 +1607,7 @@ mod tests {
             )
         );
         assert_eq!(
-            (vec![0, 0, 0xa2, 0, 0], None),
+            (vec![0, 0, 0xa2, 0, 0], Some(2)),
             apply_changes_helper(
                 16,
                 vec![0, 0, 0, 0, 0],
@@ -1610,7 +1618,7 @@ mod tests {
             )
         );
         assert_eq!(
-            (vec![0, 0, 0x93, 0, 0], None),
+            (vec![0, 0, 0x93, 0, 0], Some(2)),
             apply_changes_helper(
                 16,
                 vec![0, 0, 0, 0, 0],
