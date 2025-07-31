@@ -460,16 +460,26 @@ fn parse_statement(input: &str) -> VOIResult<Statement> {
 
 #[derive(thiserror::Error, Debug)]
 enum AssembleError {
+    #[error("Bad bits {0}")]
+    BadBits(i128),
     #[error("Unknown variable {0}")]
     UnknownVariable(String),
     #[error("Label already defined {0}")]
     DefinedLabel(String),
     #[error("Bad expression {0}: {1}")]
     BadExpression(String, String),
+    #[error("Unresolved in expression: {0}: {1:?}")]
+    UnresolvedInExpression(String, Vec<String>),
     #[error("Variable resolvement to deep")]
     ResolvementTooDeep,
     #[error("First statement is not .bits")]
     FirstNotBits,
+    #[error("Bad alignment {0}")]
+    BadAlign(i128),
+    #[error("Bad offset {0}")]
+    BadOffset(i128),
+    #[error("Bad fill value {0}")]
+    BadFill(i128),
 }
 
 fn extract_vars_from_expr(expr: &str) -> Vec<String> {
@@ -528,7 +538,7 @@ enum ChangePlace {
 
 fn get_expr_dest(statements: &[Statement], dest: ExprDest) -> (&str, ChangePlace) {
     match &statements[dest.stmt_no] {
-        Statement::VariableDef(VariableDef(name, val)) => (&val, ChangePlace::Var),
+        Statement::VariableDef(VariableDef(_, val)) => (&val, ChangePlace::Var),
         Statement::Directive(Directive::Data(t, v)) => match t {
             DataDirective::DataByte => (&v[dest.arg_no].0, ChangePlace::Byte),
             DataDirective::DataWord => (&v[dest.arg_no].0, ChangePlace::Word),
@@ -720,7 +730,7 @@ fn resolve_expr<'a>(
                         bits,
                         depth_count - 1,
                         match &statements[expr_dest.stmt_no] {
-                            Statement::VariableDef(VariableDef(name, v)) => &name,
+                            Statement::VariableDef(VariableDef(name, _)) => &name,
                             _ => {
                                 panic!("Unexpected");
                             }
@@ -776,6 +786,20 @@ fn try_eval_expr(
         .map_err(|e| ExprError::BadExpression(expr.to_string(), e.into_inner().to_string()))
 }
 
+// return value or unresolved variables
+fn try_eval_expr_wrapper(
+    var_map: &HashMap<String, (i128, bool)>,
+    expr_ctx: &mut Context<TypeSet128>,
+    expr: &str,
+) -> Result<i128, AssembleError> {
+    try_eval_expr(var_map, expr_ctx, expr).map_err(|e| match e {
+        ExprError::UnresolvedResolved(unres, _) => {
+            AssembleError::UnresolvedInExpression(expr.to_string(), unres)
+        }
+        ExprError::BadExpression(e1, e2) => AssembleError::BadExpression(e1, e2),
+    })
+}
+
 const RESOLVE_DEPTH: usize = 20;
 
 fn pass_assemble(
@@ -796,7 +820,7 @@ fn pass_assemble(
     let mut pc: i128 = 0;
     let mut hint_count = 0;
     let mut unres_id = 0;
-    let mut bits = 1; // must be set
+    let mut bits = 1usize; // must be set
     let mut new_hints = vec![];
     let mut code = vec![];
     // first pass
@@ -877,7 +901,66 @@ fn pass_assemble(
                     }
                 }
             }
-            Statement::Directive(dir) => {}
+            Statement::Directive(dir) => match dir {
+                Directive::Bits(expr) => {
+                    let value = try_eval_expr_wrapper(&var_map, &mut expr_ctx, &expr.0)?;
+                    if value.count_ones() != 1
+                        || value < 0
+                        || value > i128::try_from(usize::MAX).unwrap_or(i128::MAX)
+                    {
+                        return Err(AssembleError::BadBits(value));
+                    }
+                    bits = usize::try_from(value).unwrap();
+                }
+                Directive::Align(align, fill) => {
+                    if (pc & 1) != 0 {
+                        pc += 1; // align to byte
+                    }
+                    let align = try_eval_expr_wrapper(&var_map, &mut expr_ctx, &align.0)?;
+                    let fill = fill
+                        .as_ref()
+                        .map(|x| try_eval_expr_wrapper(&var_map, &mut expr_ctx, &x.0))
+                        .unwrap_or(Ok(0))?;
+                    if align < 0 || align > i128::try_from(usize::MAX).unwrap_or(i128::MAX) {
+                        return Err(AssembleError::BadAlign(align));
+                    }
+                    if fill < 0 || fill > 255 {
+                        return Err(AssembleError::BadFill(fill));
+                    }
+                    let pc2 = pc >> 1;
+                    let pc2_offset = pc2 % align;
+                    if pc2_offset != 0 {
+                        let len128 = align - pc2_offset;
+                        let len = usize::try_from(len128).unwrap();
+                        code.extend(vec![u8::try_from(fill).unwrap(); len]);
+                        pc += len128 << 1;
+                    }
+                }
+                Directive::Skip(offset, fill) => {
+                    if (pc & 1) != 0 {
+                        pc += 1; // align to byte
+                    }
+                    let offset = try_eval_expr_wrapper(&var_map, &mut expr_ctx, &offset.0)?;
+                    let fill = fill
+                        .as_ref()
+                        .map(|x| try_eval_expr_wrapper(&var_map, &mut expr_ctx, &x.0))
+                        .unwrap_or(Ok(0))?;
+                    if offset < 0 || offset > i128::try_from(usize::MAX).unwrap_or(i128::MAX) {
+                        return Err(AssembleError::BadOffset(offset));
+                    }
+                    if fill < 0 || fill > 255 {
+                        return Err(AssembleError::BadFill(fill));
+                    }
+                    let offset_usize = usize::try_from(offset).unwrap();
+                    code.extend(vec![u8::try_from(fill).unwrap(); offset_usize]);
+                    pc += offset << 1;
+                }
+                Directive::Data(dtype, data) => {
+                    if (pc & 1) != 0 {
+                        pc += 1; // align to byte
+                    }
+                }
+            },
             Statement::Instr(instr) => {}
         }
         if hint_count < hints.len() {
