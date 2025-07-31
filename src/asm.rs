@@ -480,6 +480,8 @@ enum AssembleError {
     BadOffset(i128),
     #[error("Bad fill value {0}")]
     BadFill(i128),
+    #[error("Bits too small {0}")]
+    BitsTooSmall(usize),
 }
 
 fn extract_vars_from_expr(expr: &str) -> Vec<String> {
@@ -905,7 +907,7 @@ fn pass_assemble(
                 Directive::Bits(expr) => {
                     let value = try_eval_expr_wrapper(&var_map, &mut expr_ctx, &expr.0)?;
                     if value.count_ones() != 1
-                        || value < 0
+                        || value < 4
                         || value > i128::try_from(usize::MAX).unwrap_or(i128::MAX)
                     {
                         return Err(AssembleError::BadBits(value));
@@ -958,6 +960,52 @@ fn pass_assemble(
                 Directive::Data(dtype, data) => {
                     if (pc & 1) != 0 {
                         pc += 1; // align to byte
+                    }
+                    let entry_len = match dtype {
+                        DataDirective::DataByte => 1,
+                        DataDirective::DataWord => 2,
+                        DataDirective::DataDword => 4,
+                        DataDirective::DataQword => 8,
+                        DataDirective::DataOword => 16,
+                        DataDirective::DataMword => {
+                            if bits < 8 {
+                                return Err(AssembleError::BitsTooSmall(bits));
+                            }
+                            bits >> 3
+                        }
+                    };
+                    for (i, expr) in data.into_iter().enumerate() {
+                        let expr = &expr.0;
+                        match try_eval_expr(&var_map, &mut expr_ctx, expr) {
+                            Ok(value) => {}
+                            Err(ExprError::UnresolvedResolved(unresolved, resolved)) => {
+                                unresolved_map.insert(
+                                    unres_id,
+                                    (
+                                        ExprDest {
+                                            stmt_no: si,
+                                            count: unresolved.len(),
+                                            arg_no: i,
+                                            pc: pc,
+                                            arg_pc: pc,
+                                        },
+                                        resolved.into_iter().collect::<HashMap<_, _>>(),
+                                    ),
+                                );
+                                for unknown_var in unresolved {
+                                    if let Some(list) = resolve_var_map.get_mut(&unknown_var) {
+                                        list.push(unres_id);
+                                    } else {
+                                        resolve_var_map.insert(unknown_var, vec![unres_id]);
+                                    }
+                                }
+                                unres_id += 1;
+                            }
+                            Err(ExprError::BadExpression(e1, e2)) => {
+                                return Err(AssembleError::BadExpression(e1, e2));
+                            }
+                        }
+                        pc += i128::try_from(entry_len).unwrap() << 1;
                     }
                 }
             },
