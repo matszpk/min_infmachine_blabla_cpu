@@ -478,8 +478,6 @@ enum AssembleError {
     BadAlign(i128),
     #[error("Bad offset {0}")]
     BadOffset(i128),
-    #[error("Bad fill value {0}")]
-    BadFill(i128),
     #[error("Bits too small {0}")]
     BitsTooSmall(usize),
 }
@@ -926,15 +924,13 @@ fn pass_assemble(
                     if align < 0 || align > i128::try_from(usize::MAX).unwrap_or(i128::MAX) {
                         return Err(AssembleError::BadAlign(align));
                     }
-                    if fill < 0 || fill > 255 {
-                        return Err(AssembleError::BadFill(fill));
-                    }
+                    let fill = u8::try_from(fill & 0xff).unwrap();
                     let pc2 = pc >> 1;
                     let pc2_offset = pc2 % align;
                     if pc2_offset != 0 {
                         let len128 = align - pc2_offset;
                         let len = usize::try_from(len128).unwrap();
-                        code.extend(vec![u8::try_from(fill).unwrap(); len]);
+                        code.extend(vec![fill; len]);
                         pc += len128 << 1;
                     }
                 }
@@ -950,11 +946,9 @@ fn pass_assemble(
                     if offset < 0 || offset > i128::try_from(usize::MAX).unwrap_or(i128::MAX) {
                         return Err(AssembleError::BadOffset(offset));
                     }
-                    if fill < 0 || fill > 255 {
-                        return Err(AssembleError::BadFill(fill));
-                    }
+                    let fill = u8::try_from(fill & 0xff).unwrap();
                     let offset_usize = usize::try_from(offset).unwrap();
-                    code.extend(vec![u8::try_from(fill).unwrap(); offset_usize]);
+                    code.extend(vec![fill; offset_usize]);
                     pc += offset << 1;
                 }
                 Directive::Data(dtype, data) => {
