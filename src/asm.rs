@@ -861,6 +861,34 @@ fn push_nibble(code: &mut Vec<u8>, pc: &mut i128, nibble: u8) {
 
 const RESOLVE_DEPTH: usize = 20;
 
+// reserve nibbles for operand
+fn reserve_operand(
+    code: &mut Vec<u8>,
+    hints: &[HintOpSize],
+    pc: &mut i128,
+    hint_count: &mut usize,
+    stmt_no: usize,
+    arg: u8,
+) {
+    let res_nibbles = if *hint_count < hints.len() {
+        if hints[*hint_count].0 == stmt_no {
+            if hints[*hint_count].1 == arg {
+                *hint_count += 1;
+                hints[*hint_count].2
+            } else {
+                1
+            }
+        } else {
+            1
+        }
+    } else {
+        1
+    };
+    for _ in 0..res_nibbles {
+        push_nibble(code, pc, 0);
+    }
+}
+
 fn pass_assemble(
     statements: &[Statement],
     hints: &[HintOpSize],
@@ -884,12 +912,6 @@ fn pass_assemble(
     let mut hint_count = 0;
     // first pass
     for (si, stmt) in statements.into_iter().enumerate() {
-        if hint_count < hints.len() {
-            while hints[hint_count].0 < si {
-                // go to next hint
-                hint_count += 1;
-            }
-        }
         expr_ctx.add_variable::<i128>("__pc__", pc);
         match stmt {
             Statement::LabelDef(LabelDef(label)) => {
@@ -1196,23 +1218,7 @@ fn pass_assemble(
                                 pc,
                             );
                             // reserve nibbles for operand
-                            let res_nibbles = if hint_count < hints.len() {
-                                if hints[hint_count].0 == si {
-                                    if hints[hint_count].1 == 0 {
-                                        hint_count += 1;
-                                        hints[hint_count].2
-                                    } else {
-                                        1
-                                    }
-                                } else {
-                                    1
-                                }
-                            } else {
-                                1
-                            };
-                            for _ in 0..res_nibbles {
-                                push_nibble(&mut code, &mut pc, 0);
-                            }
+                            reserve_operand(&mut code, &hints, &mut pc, &mut hint_count, si, 0);
                         }
                         Err(ExprError::BadExpression(e1, e2)) => {
                             return Err(AssembleError::BadExpression(e1, e2));
@@ -1248,23 +1254,7 @@ fn pass_assemble(
                                 pc,
                             );
                             // reserve nibbles for operand
-                            let res_nibbles = if hint_count < hints.len() {
-                                if hints[hint_count].0 == si {
-                                    if hints[hint_count].1 == 1 {
-                                        hint_count += 1;
-                                        hints[hint_count].2
-                                    } else {
-                                        1
-                                    }
-                                } else {
-                                    1
-                                }
-                            } else {
-                                1
-                            };
-                            for _ in 0..res_nibbles {
-                                push_nibble(&mut code, &mut pc, 0);
-                            }
+                            reserve_operand(&mut code, &hints, &mut pc, &mut hint_count, si, 1);
                         }
                         Err(ExprError::BadExpression(e1, e2)) => {
                             return Err(AssembleError::BadExpression(e1, e2));
