@@ -1130,24 +1130,25 @@ fn pass_assemble(
                             let (value, nibble_count) = if rel {
                                 // if relative address
                                 let mut nibble_count = 1;
-                                let value = value - (pc + i128::from(nibble_count));
-                                let value = if value >= 0 {
-                                    (value << 1) as u128
-                                } else {
-                                    (((-value - 1) << 1) | 1) as u128
-                                };
+                                let mut pc_value = 0;
                                 loop {
+                                    let rel_value = value - (pc + i128::from(nibble_count));
+                                    pc_value = if rel_value >= 0 {
+                                        (rel_value << 1) as u128
+                                    } else {
+                                        (((-rel_value - 1) << 1) | 1) as u128
+                                    };
                                     // find smallest nibble count for operand
-                                    let req_bits = 128 - value.leading_zeros();
+                                    let req_bits = 128 - pc_value.leading_zeros();
                                     let new_nibble_count =
                                         std::cmp::max(u8::try_from((req_bits + 2) / 3).unwrap(), 1);
                                     if new_nibble_count <= nibble_count {
                                         // if found
-                                        nibble_count = new_nibble_count;
                                         break;
                                     }
+                                    nibble_count = new_nibble_count;
                                 }
-                                (value as u128, nibble_count)
+                                (pc_value as u128, nibble_count)
                             } else {
                                 let value = value as u128;
                                 let req_bits = 128 - value.leading_zeros();
@@ -2154,6 +2155,17 @@ stop
         and [2577], [19404]
         and [134], [2894]
         push [254531]
+"##
+            )
+        );
+        // relative encoding
+        assert_eq!(
+            Ok(vec![
+                0x2c, 0x91
+            ]),
+            assemble_helper(
+                r##".bits 32
+        bcc 41
 "##
             )
         );
