@@ -2368,12 +2368,15 @@ stop
             )
         );
         assert_eq!(
-            Ok(vec![0x31, 0xa1, 0x21, 0xa]),
+            Ok(vec![0x31, 0xa1, 0x21, 0x1a, 0x47, 0x90, 0x06, 0x97]),
             assemble_helper(
                 r##".bits 32
         xor [a], [b]
+        xor [c], [d+__pc__]
         a = 139
         b = 145
+        c = 551
+        d = 959
 "##
             )
         );
