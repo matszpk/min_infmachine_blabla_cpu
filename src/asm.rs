@@ -141,30 +141,33 @@ fn identifier(input: &str) -> VIResult {
     )(input)
 }
 
-fn parse_expr(input: &str) -> VIResult {
+fn parse_expr(input: &str) -> VOIResult<String> {
     context(
         "parse_expr",
-        bc::take_while1(|c: char| {
-            c.is_alphanumeric()
-                || c == ' '
-                || c == '\t'
-                || c == '_'
-                || c == '+'
-                || c == '-'
-                || c == '*'
-                || c == '/'
-                || c == '%'
-                || c == '('
-                || c == ')'
-                || c == '&'
-                || c == '^'
-                || c == '|'
-                || c == '!'
-                || c == '~'
-                || c == '='
-                || c == '<'
-                || c == '>'
-        }),
+        map(
+            bc::take_while1(|c: char| {
+                c.is_alphanumeric()
+                    || c == ' '
+                    || c == '\t'
+                    || c == '_'
+                    || c == '+'
+                    || c == '-'
+                    || c == '*'
+                    || c == '/'
+                    || c == '%'
+                    || c == '('
+                    || c == ')'
+                    || c == '&'
+                    || c == '^'
+                    || c == '|'
+                    || c == '!'
+                    || c == '~'
+                    || c == '='
+                    || c == '<'
+                    || c == '>'
+            }),
+            |x: &str| x.replace("-", " -"),
+        ),
     )(input)
 }
 
@@ -1699,11 +1702,11 @@ mod tests {
             parse_statement("   llcc:   \n").unwrap().1,
         );
         assert_eq!(
-            Statement::VariableDef(VariableDef("lol".to_string(), "z*5 - 7   ".to_string())),
+            Statement::VariableDef(VariableDef("lol".to_string(), "z*5  - 7   ".to_string())),
             parse_statement("   lol = z*5 - 7   \n").unwrap().1,
         );
         assert_eq!(
-            Statement::VariableDef(VariableDef("lol".to_string(), "z*5 - 7".to_string())),
+            Statement::VariableDef(VariableDef("lol".to_string(), "z*5  - 7".to_string())),
             parse_statement("lol=z*5 - 7\n").unwrap().1,
         );
         assert_eq!(
@@ -1750,6 +1753,10 @@ mod tests {
         assert_eq!(
             to_string_helper(["ax", "b", "czz"]),
             extract_vars_from_expr(" ax  *  b  / czz + ax  ")
+        );
+        assert_eq!(
+            to_string_helper(["__pc__"]),
+            extract_vars_from_expr("__pc__-2")
         );
     }
 
@@ -2026,6 +2033,30 @@ stop
             assemble_helper(
                 r##".bits 16
         mov [[3]], [[6]]
+"##
+            )
+        );
+        // instructions
+        assert_eq!(
+            Ok(vec![
+                0xb0, 0x1e, 0xad, 0xd2, 0x3a, 0xad, 0xd4, 0x5a, 0xad, 0xd6, 0x7a, 0xda, 0xb8, 0xb9,
+                0xba, 0xcb
+            ]),
+            assemble_helper(
+                r##".bits 16
+        mov [[3]], [[6]]
+        xor [5], [2]
+        adc [5], [2]
+        sbc [5], [2]
+        and [5], [2]
+        or [5], [2]
+        mov [5], [2]
+        mov [5], 2
+        push [3]
+        jmp [3]
+        pop [3]
+        push 4
+        # bcc __pc__-2
 "##
             )
         );

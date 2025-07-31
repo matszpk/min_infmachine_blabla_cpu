@@ -1078,7 +1078,7 @@ pub fn ma_tb0_adc_2pack(b: &mut MIStdSVHBuilder) {
 // 6: MOV [imm0],[imm1]
 // 7: MOV [imm1],imm0
 // 8: PUSH [imm]; load stack position (current address) to [imm]
-// 9: JUMP [imm]
+// 9: JMP [imm]
 // 10: POP [imm]; special case for indirect handling: no load indirect!
 // 11: PUSH imm
 // 12: BCC imm  # if no carry
