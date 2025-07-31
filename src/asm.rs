@@ -2021,6 +2021,14 @@ stop
 "##
             )
         );
+        assert_eq!(
+            Ok(vec![0xb0, 0xe]),
+            assemble_helper(
+                r##".bits 16
+        mov [[3]], [[6]]
+"##
+            )
+        );
     }
 }
 
