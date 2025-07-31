@@ -805,6 +805,51 @@ fn try_eval_expr_wrapper(
     })
 }
 
+fn add_unresolved(
+    unresolved_map: &mut HashMap<usize, (ExprDest, HashMap<String, i128>)>,
+    resolve_var_map: &mut HashMap<String, Vec<usize>>,
+    unres_id: &mut usize,
+    si: usize,
+    unresolved: Vec<String>,
+    resolved: Vec<(String, i128)>,
+    arg_no: usize,
+    pc: i128,
+    arg_pc: i128,
+) {
+    unresolved_map.insert(
+        *unres_id,
+        (
+            ExprDest {
+                stmt_no: si,
+                count: unresolved.len(),
+                arg_no,
+                pc,
+                arg_pc,
+            },
+            resolved.into_iter().collect::<HashMap<_, _>>(),
+        ),
+    );
+    for unknown_var in unresolved {
+        if let Some(list) = resolve_var_map.get_mut(&unknown_var) {
+            list.push(*unres_id);
+        } else {
+            resolve_var_map.insert(unknown_var, vec![*unres_id]);
+        }
+    }
+    *unres_id += 1;
+}
+
+#[inline]
+fn push_nibble(code: &mut Vec<u8>, pc: &mut i128, nibble: u8) {
+    if (*pc & 1) != 0 {
+        let c = code.last_mut().unwrap();
+        *c = (*c & 0x0f) | ((nibble & 0xf) << 4);
+    } else {
+        code.push(nibble & 0xf);
+    }
+    *pc += 1;
+}
+
 const RESOLVE_DEPTH: usize = 20;
 
 fn pass_assemble(
@@ -879,27 +924,17 @@ fn pass_assemble(
                         }
                     }
                     Err(ExprError::UnresolvedResolved(unresolved, resolved)) => {
-                        unresolved_map.insert(
-                            unres_id,
-                            (
-                                ExprDest {
-                                    stmt_no: si,
-                                    count: unresolved.len(),
-                                    arg_no: 0,
-                                    pc: pc,
-                                    arg_pc: pc,
-                                },
-                                resolved.into_iter().collect::<HashMap<_, _>>(),
-                            ),
+                        add_unresolved(
+                            &mut unresolved_map,
+                            &mut resolve_var_map,
+                            &mut unres_id,
+                            si,
+                            unresolved,
+                            resolved,
+                            0,
+                            pc,
+                            pc,
                         );
-                        for unknown_var in unresolved {
-                            if let Some(list) = resolve_var_map.get_mut(&unknown_var) {
-                                list.push(unres_id);
-                            } else {
-                                resolve_var_map.insert(unknown_var, vec![unres_id]);
-                            }
-                        }
-                        unres_id += 1;
                     }
                     Err(ExprError::BadExpression(e1, e2)) => {
                         return Err(AssembleError::BadExpression(e1, e2));
@@ -1007,27 +1042,17 @@ fn pass_assemble(
                                 }
                             }
                             Err(ExprError::UnresolvedResolved(unresolved, resolved)) => {
-                                unresolved_map.insert(
-                                    unres_id,
-                                    (
-                                        ExprDest {
-                                            stmt_no: si,
-                                            count: unresolved.len(),
-                                            arg_no: i,
-                                            pc: pc,
-                                            arg_pc: pc,
-                                        },
-                                        resolved.into_iter().collect::<HashMap<_, _>>(),
-                                    ),
+                                add_unresolved(
+                                    &mut unresolved_map,
+                                    &mut resolve_var_map,
+                                    &mut unres_id,
+                                    si,
+                                    unresolved,
+                                    resolved,
+                                    i,
+                                    pc,
+                                    pc,
                                 );
-                                for unknown_var in unresolved {
-                                    if let Some(list) = resolve_var_map.get_mut(&unknown_var) {
-                                        list.push(unres_id);
-                                    } else {
-                                        resolve_var_map.insert(unknown_var, vec![unres_id]);
-                                    }
-                                }
-                                unres_id += 1;
                             }
                             Err(ExprError::BadExpression(e1, e2)) => {
                                 return Err(AssembleError::BadExpression(e1, e2));
@@ -1037,7 +1062,159 @@ fn pass_assemble(
                     }
                 }
             },
-            Statement::Instr(instr) => {}
+            Statement::Instr(instr) => {
+                let instr_pc = pc;
+                let (opcode, opcode_len, op1, op2, rel) = match instr {
+                    Instruction::MovIndInstr { a, b } => (0, 1, Some(&a.0), Some(&b.0), false),
+                    Instruction::Abs2Instr { mnem, a, b } => {
+                        let opcode = match mnem {
+                            Abs2Mnemonic::InstrXor => 1,
+                            Abs2Mnemonic::InstrAdc => 2,
+                            Abs2Mnemonic::InstrSbc => 3,
+                            Abs2Mnemonic::InstrAnd => 4,
+                            Abs2Mnemonic::InstrOr => 5,
+                            Abs2Mnemonic::InstrMov => 6,
+                        };
+                        (opcode, 1, Some(&a.0), Some(&b.0), false)
+                    }
+                    Instruction::AbsInstr { mnem, a } => {
+                        let (opcode, opcode_len) = match mnem {
+                            AbsMnemonic::InstrPush => (8, 1),
+                            AbsMnemonic::InstrJmp => (9, 1),
+                            AbsMnemonic::InstrPop => (10, 1),
+                            AbsMnemonic::InstrRor => (16, 2),
+                            AbsMnemonic::InstrLdsp => (17, 2),
+                            AbsMnemonic::InstrWlen => (18, 2),
+                        };
+                        (opcode, opcode_len, Some(&a.0), None, false)
+                    }
+                    Instruction::ImmInstr { mnem, a } => {
+                        let (opcode, opcode_len) = match mnem {
+                            ImmMnemonic::InstrPush => (11, 1),
+                            ImmMnemonic::InstrCall => (14, 1),
+                        };
+                        (opcode, opcode_len, Some(&a.0), None, false)
+                    }
+                    Instruction::RelInstr { mnem, a } => {
+                        let (opcode, opcode_len) = match mnem {
+                            RelMnemonic::InstrBcc => (12, 1),
+                            RelMnemonic::InstrBne => (13, 1),
+                        };
+                        (opcode, opcode_len, Some(&a.0), None, true)
+                    }
+                    Instruction::ImplInstr { mnem } => {
+                        let (opcode, opcode_len) = match mnem {
+                            ImplMnemonic::InstrRet => (19, 2),
+                            ImplMnemonic::InstrClc => (20, 2),
+                            ImplMnemonic::InstrSec => (21, 2),
+                            ImplMnemonic::InstrStop => (22, 2),
+                            ImplMnemonic::InstrStop2 => (23, 2),
+                        };
+                        (opcode, opcode_len, None, None, true)
+                    }
+                    Instruction::MovImmInstr { a, b } => {
+                        (7, 1, Some(&b.0), Some(&a.0), false) // operands in reverse order
+                    }
+                };
+                if opcode_len == 2 {
+                    push_nibble(&mut code, &mut pc, 15);
+                }
+                push_nibble(&mut code, &mut pc, opcode & 15);
+                // push operands
+                // pc points to operand (argument), instr_pc to instruction
+                if let Some(op1) = op1 {
+                    match try_eval_expr(&var_map, &mut expr_ctx, op1) {
+                        Ok(value) => {
+                            let (value, nibble_count) = if rel {
+                                // if relative address
+                                let mut nibble_count = 1;
+                                loop {
+                                    // find smallest nibble count for operand
+                                    let value = value - (pc + i128::from(nibble_count));
+                                    let value = if value >= 0 {
+                                        (value << 1) as u128
+                                    } else {
+                                        (((-value - 1) << 1) | 1) as u128
+                                    };
+                                    let req_bits = 128 - value.leading_zeros();
+                                    let new_nibble_count =
+                                        std::cmp::max(u8::try_from((req_bits + 2) / 3).unwrap(), 1);
+                                    if new_nibble_count <= nibble_count {
+                                        // if found
+                                        nibble_count = new_nibble_count;
+                                        break;
+                                    }
+                                }
+                                (value as u128, nibble_count)
+                            } else {
+                                let value = value as u128;
+                                let req_bits = 128 - value.leading_zeros();
+                                let nibble_count =
+                                    std::cmp::max(u8::try_from((req_bits + 2) / 3).unwrap(), 1);
+                                (value, nibble_count)
+                            };
+                            for i in 0..nibble_count {
+                                let nibble_val = u8::try_from(
+                                    ((value >> 3 * i) & 7)
+                                        | if i + 1 == nibble_count { 8 } else { 0 },
+                                )
+                                .unwrap();
+                                push_nibble(&mut code, &mut pc, nibble_val);
+                            }
+                        }
+                        Err(ExprError::UnresolvedResolved(unresolved, resolved)) => {
+                            add_unresolved(
+                                &mut unresolved_map,
+                                &mut resolve_var_map,
+                                &mut unres_id,
+                                si,
+                                unresolved,
+                                resolved,
+                                0,
+                                instr_pc,
+                                pc,
+                            );
+                        }
+                        Err(ExprError::BadExpression(e1, e2)) => {
+                            return Err(AssembleError::BadExpression(e1, e2));
+                        }
+                    }
+                }
+                if let Some(op2) = op2 {
+                    match try_eval_expr(&var_map, &mut expr_ctx, op2) {
+                        Ok(value) => {
+                            let value = value as u128;
+                            let req_bits = 128 - value.leading_zeros();
+                            let nibble_count =
+                                std::cmp::max(u8::try_from((req_bits + 2) / 3).unwrap(), 1);
+                            for i in 0..nibble_count {
+                                let nibble_val = u8::try_from(
+                                    ((value >> 3 * i) & 7)
+                                        | if i + 1 == nibble_count { 8 } else { 0 },
+                                )
+                                .unwrap();
+                                push_nibble(&mut code, &mut pc, nibble_val);
+                            }
+                        }
+                        Err(ExprError::UnresolvedResolved(unresolved, resolved)) => {
+                            add_unresolved(
+                                &mut unresolved_map,
+                                &mut resolve_var_map,
+                                &mut unres_id,
+                                si,
+                                unresolved,
+                                resolved,
+                                1,
+                                instr_pc,
+                                pc,
+                            );
+                        }
+                        Err(ExprError::BadExpression(e1, e2)) => {
+                            return Err(AssembleError::BadExpression(e1, e2));
+                        }
+                    }
+                }
+            }
         }
         if hint_count < hints.len() {
             while hints[hint_count].0 > si {
