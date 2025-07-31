@@ -2138,6 +2138,25 @@ stop
 "##
             )
         );
+        // operand encoding
+        assert_eq!(
+            Ok(vec![
+                0x84, 0x48, 0xd8, 0xe4, 0x4a, 0x39, 0x4d, 0x49, 0x04, 0x4b, 0x21, 0xd0, 0x14, 0x57,
+                0x4c, 0x06, 0x6a, 0x51, 0x8d, 0x03, 0x11, 0xf6
+            ]),
+            assemble_helper(
+                r##".bits 32
+        and [0], [0]
+        and [0], [5]
+        and [6], [2]
+        and [1], [43]
+        and [1], [1572]
+        and [2577], [19404]
+        and [134], [2894]
+        push [254531]
+"##
+            )
+        );
     }
 }
 
