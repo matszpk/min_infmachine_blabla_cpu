@@ -2289,6 +2289,21 @@ stop
 "##
             )
         );
+        // It bug: however it can be not fixed.
+        //         assert_eq!(
+        //             Ok(vec![167, 0, 0xbe, 1]),
+        //             assemble_helper(
+        //                 r##".bits 32
+        //         aa = 2*a+c
+        //         .word a, aa
+        //         a = 34+b
+        //         # failure!!!!
+        //         a = 444
+        //         b = 21+c
+        //         c = 112
+        // "##
+        //             )
+        //         );
     }
 }
 
