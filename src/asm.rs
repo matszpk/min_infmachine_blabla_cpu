@@ -500,6 +500,7 @@ fn extract_vars_from_expr(expr: &str) -> Vec<String> {
 }
 
 // statement number, argument number, required length in 4-bit words.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct HintOpSize(usize, u8, u8);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -888,6 +889,7 @@ fn pass_assemble(
     }
     // resolve
     //
+    new_hints.sort();
     Ok((code, new_hints))
 }
 
