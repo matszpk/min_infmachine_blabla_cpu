@@ -671,7 +671,7 @@ fn resolve_expr<'a>(
     value: i128,
     code: &mut Vec<u8>,
     statements: &[Statement],
-    old_hints: Option<&[HintOpSize]>,
+    old_hints: &[HintOpSize],
     cur_hints: &mut Vec<HintOpSize>,
     var_map: &mut HashMap<String, (i128, bool)>,
     unresolved_map: &mut HashMap<usize, (ExprDest, HashMap<String, i128>)>,
@@ -703,22 +703,13 @@ fn resolve_expr<'a>(
                 let new_res_val = expr_ctx.evaluate::<i128>(expr).map_err(|e| {
                     AssembleError::BadExpression(expr.to_string(), e.into_inner().to_string())
                 })?;
-                let new_hint = apply_changes(
-                    bits,
-                    code,
-                    expr_dest.arg_pc,
-                    chp,
-                    new_res_val,
-                    if let Some(old_hints) = old_hints {
-                        let arg = u8::from(chp == ChangePlace::InstrImm2);
-                        old_hints
-                            .binary_search_by_key(&(expr_dest.stmt_no, arg), |x| (x.0, x.1))
-                            .map(|x| old_hints[x].2)
-                            .ok()
-                    } else {
-                        None
-                    },
-                );
+                let new_hint = apply_changes(bits, code, expr_dest.arg_pc, chp, new_res_val, {
+                    let arg = u8::from(chp == ChangePlace::InstrImm2);
+                    old_hints
+                        .binary_search_by_key(&(expr_dest.stmt_no, arg), |x| (x.0, x.1))
+                        .map(|x| old_hints[x].2)
+                        .ok()
+                });
                 if let Some(new_hint) = new_hint {
                     cur_hints.push(HintOpSize(
                         expr_dest.stmt_no,
@@ -788,6 +779,8 @@ fn try_eval_expr(
         .map_err(|e| ExprError::BadExpression(expr.to_string(), e.into_inner().to_string()))
 }
 
+const RESOLVE_DEPTH: usize = 20;
+
 fn pass_assemble(
     statements: &[Statement],
     hints: &[HintOpSize],
@@ -806,6 +799,9 @@ fn pass_assemble(
     let mut pc: i128 = 0;
     let mut hint_count = 0;
     let mut unres_id = 0;
+    let mut bits = 1;
+    let mut new_hints = vec![];
+    let mut code = vec![];
     // first pass
     for (si, stmt) in statements.into_iter().enumerate() {
         expr_ctx.add_variable::<i128>("__pc__", pc);
@@ -813,6 +809,19 @@ fn pass_assemble(
             Statement::LabelDef(LabelDef(label)) => {
                 if var_map.insert(label.clone(), (pc, true)).is_none() {
                     expr_ctx.add_variable(label, pc);
+                    resolve_expr(
+                        bits,
+                        RESOLVE_DEPTH,
+                        label,
+                        pc,
+                        &mut code,
+                        statements,
+                        &hints,
+                        &mut new_hints,
+                        &mut var_map,
+                        &mut unresolved_map,
+                        &mut resolve_var_map,
+                    )?;
                 } else {
                     return Err(AssembleError::DefinedLabel(label.to_string()));
                 }
@@ -825,8 +834,23 @@ fn pass_assemble(
                                 return Err(AssembleError::DefinedLabel(name.to_string()));
                             }
                         }
-                        var_map.insert(name.to_string(), (value, false));
+                        let old = var_map.insert(name.to_string(), (value, false));
                         expr_ctx.add_variable(name, value);
+                        if old.is_none() {
+                            resolve_expr(
+                                bits,
+                                RESOLVE_DEPTH,
+                                name,
+                                value,
+                                &mut code,
+                                statements,
+                                &hints,
+                                &mut new_hints,
+                                &mut var_map,
+                                &mut unresolved_map,
+                                &mut resolve_var_map,
+                            )?;
+                        }
                     }
                     Err(ExprError::UnresolvedResolved(unresolved, resolved)) => {
                         unresolved_map.insert(
@@ -868,7 +892,7 @@ fn pass_assemble(
     }
     // resolve
     //
-    Ok((vec![0], vec![]))
+    Ok((code, new_hints))
 }
 
 fn assemble(statements: &[Statement]) -> Result<Vec<u8>, AssembleError> {
