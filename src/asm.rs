@@ -971,7 +971,34 @@ fn pass_assemble(
                     for (i, expr) in data.into_iter().enumerate() {
                         let expr = &expr.0;
                         match try_eval_expr(&var_map, &mut expr_ctx, expr) {
-                            Ok(value) => {}
+                            Ok(value) => {
+                                let mask = if entry_len < 16 {
+                                    1u128 << (entry_len * 8)
+                                } else {
+                                    u128::MAX
+                                };
+                                let value = (value as u128) & mask;
+                                match entry_len {
+                                    1 => {
+                                        code.push(u8::try_from(value).unwrap());
+                                    }
+                                    2 => {
+                                        code.extend(u16::try_from(value).unwrap().to_le_bytes());
+                                    }
+                                    4 => {
+                                        code.extend(u32::try_from(value).unwrap().to_le_bytes());
+                                    }
+                                    8 => {
+                                        code.extend(u64::try_from(value).unwrap().to_le_bytes());
+                                    }
+                                    16 => {
+                                        code.extend(value.to_le_bytes());
+                                    }
+                                    _ => {
+                                        panic!("Unexpected");
+                                    }
+                                }
+                            }
                             Err(ExprError::UnresolvedResolved(unresolved, resolved)) => {
                                 unresolved_map.insert(
                                     unres_id,
