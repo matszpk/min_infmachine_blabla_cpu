@@ -1091,6 +1091,7 @@ fn pass_assemble(
                                     pc,
                                     pc,
                                 );
+                                code.extend(std::iter::repeat(0).take(entry_len));
                             }
                             Err(ExprError::BadExpression(e1, e2)) => {
                                 return Err(AssembleError::BadExpression(e1, e2));
@@ -2244,6 +2245,30 @@ stop
         c=5
         d=b+c
         .word a, a+b, a*c, a/c, d+3
+"##
+            )
+        );
+        assert_eq!(
+            Ok(vec![0x3a, 0x3]),
+            assemble_helper(
+                r##".bits 32
+        .word a*b+c
+        a = 34
+        b = 21
+        c = 112
+"##
+            )
+        );
+        assert_eq!(
+            Ok(vec![0x3a, 0x3]),
+            assemble_helper(
+                r##".bits 32
+        .word a*b+c
+        a = 34
+        # replacement, but at resolvment use older value
+        a = 127
+        b = 21
+        c = 112
 "##
             )
         );
