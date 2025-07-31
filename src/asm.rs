@@ -665,7 +665,12 @@ fn apply_changes(
                 u128::MAX
             };
             let bytes = ((value as u128) & mask).to_le_bytes();
-            code[cp..cp + len].copy_from_slice(&bytes[0..len]);
+            if len <= 16 {
+                code[cp..cp + len].copy_from_slice(&bytes[0..len]);
+            } else {
+                code[cp..cp + 16].copy_from_slice(&bytes[0..16]);
+                code[cp + 16..cp + len].fill(if value < 0 { 0xff } else { 0 });
+            }
             None
         }
     }
@@ -977,25 +982,27 @@ fn pass_assemble(
                                 } else {
                                     u128::MAX
                                 };
-                                let value = (value as u128) & mask;
+                                let uvalue = (value as u128) & mask;
                                 match entry_len {
                                     1 => {
-                                        code.push(u8::try_from(value).unwrap());
+                                        code.push(u8::try_from(uvalue).unwrap());
                                     }
                                     2 => {
-                                        code.extend(u16::try_from(value).unwrap().to_le_bytes());
+                                        code.extend(u16::try_from(uvalue).unwrap().to_le_bytes());
                                     }
                                     4 => {
-                                        code.extend(u32::try_from(value).unwrap().to_le_bytes());
+                                        code.extend(u32::try_from(uvalue).unwrap().to_le_bytes());
                                     }
                                     8 => {
-                                        code.extend(u64::try_from(value).unwrap().to_le_bytes());
+                                        code.extend(u64::try_from(uvalue).unwrap().to_le_bytes());
                                     }
                                     16 => {
-                                        code.extend(value.to_le_bytes());
+                                        code.extend(uvalue.to_le_bytes());
                                     }
                                     _ => {
-                                        panic!("Unexpected");
+                                        code.extend(uvalue.to_le_bytes());
+                                        let fill = if value < 0 { 0xff } else { 0 };
+                                        code.extend(std::iter::repeat(fill).take(entry_len - 16));
                                     }
                                 }
                             }
