@@ -869,7 +869,7 @@ fn reserve_operand(
     hint_count: &mut usize,
     stmt_no: usize,
     arg: u8,
-) {
+) -> u8 {
     let res_nibbles = if *hint_count < hints.len() {
         if hints[*hint_count].0 == stmt_no {
             if hints[*hint_count].1 == arg {
@@ -887,6 +887,7 @@ fn reserve_operand(
     for _ in 0..res_nibbles {
         push_nibble(code, pc, 0);
     }
+    res_nibbles
 }
 
 fn pass_assemble(
@@ -910,6 +911,7 @@ fn pass_assemble(
     let mut new_hints = vec![];
     let mut code = vec![];
     let mut hint_count = 0;
+    let mut max_nibble_count = 0;
     // first pass
     for (si, stmt) in statements.into_iter().enumerate() {
         expr_ctx.add_variable::<i128>("__pc__", pc);
@@ -988,6 +990,7 @@ fn pass_assemble(
                         return Err(AssembleError::BadBits(value));
                     }
                     bits = usize::try_from(value).unwrap();
+                    max_nibble_count = u8::try_from(std::cmp::min(bits / 3, 128 / 3)).unwrap();
                 }
                 Directive::Align(align, fill) => {
                     if (pc & 1) != 0 {
@@ -1196,6 +1199,9 @@ fn pass_assemble(
                                     std::cmp::max(u8::try_from((req_bits + 2) / 3).unwrap(), 1);
                                 (value, nibble_count)
                             };
+                            if nibble_count > max_nibble_count {
+                                return Err(AssembleError::OperandTooLong(0));
+                            }
                             for i in 0..nibble_count {
                                 let nibble_val = u8::try_from(
                                     ((value >> 3 * i) & 7)
@@ -1218,7 +1224,11 @@ fn pass_assemble(
                                 pc,
                             );
                             // reserve nibbles for operand
-                            reserve_operand(&mut code, &hints, &mut pc, &mut hint_count, si, 0);
+                            let res_nibbles =
+                                reserve_operand(&mut code, &hints, &mut pc, &mut hint_count, si, 0);
+                            if res_nibbles > max_nibble_count {
+                                return Err(AssembleError::OperandTooLong(0));
+                            }
                         }
                         Err(ExprError::BadExpression(e1, e2)) => {
                             return Err(AssembleError::BadExpression(e1, e2));
@@ -1232,6 +1242,9 @@ fn pass_assemble(
                             let req_bits = 128 - value.leading_zeros();
                             let nibble_count =
                                 std::cmp::max(u8::try_from((req_bits + 2) / 3).unwrap(), 1);
+                            if nibble_count > max_nibble_count {
+                                return Err(AssembleError::OperandTooLong(value as i128));
+                            }
                             for i in 0..nibble_count {
                                 let nibble_val = u8::try_from(
                                     ((value >> 3 * i) & 7)
@@ -1254,7 +1267,11 @@ fn pass_assemble(
                                 pc,
                             );
                             // reserve nibbles for operand
-                            reserve_operand(&mut code, &hints, &mut pc, &mut hint_count, si, 1);
+                            let res_nibbles =
+                                reserve_operand(&mut code, &hints, &mut pc, &mut hint_count, si, 1);
+                            if res_nibbles > max_nibble_count {
+                                return Err(AssembleError::OperandTooLong(0));
+                            }
                         }
                         Err(ExprError::BadExpression(e1, e2)) => {
                             return Err(AssembleError::BadExpression(e1, e2));
