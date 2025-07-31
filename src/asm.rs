@@ -1049,8 +1049,6 @@ fn pass_assemble(
                     if (pc & 1) != 0 {
                         pc += 1; // align to byte
                     }
-                    expr_ctx.add_variable::<i128>("__pc__", pc);
-                    var_map.insert("__pc__".to_string(), (pc, true));
                     let entry_len = match dtype {
                         DataDirective::DataByte => 1,
                         DataDirective::DataWord => 2,
@@ -1065,6 +1063,8 @@ fn pass_assemble(
                         }
                     };
                     for (i, expr) in data.into_iter().enumerate() {
+                        expr_ctx.add_variable::<i128>("__pc__", pc);
+                        var_map.insert("__pc__".to_string(), (pc, true));
                         let expr = &expr.0;
                         match try_eval_expr(&var_map, &mut expr_ctx, expr) {
                             Ok(value) => {
@@ -2180,6 +2180,15 @@ stop
         .qword 0x112233445566
         .oword 0x0102030405060708090a0b0c0d0e
         .mword 8902444
+"##
+            )
+        );
+        assert_eq!(
+            Ok(vec![0xb0, 0xe, 1, 2, 3, 10, 12]),
+            assemble_helper(
+                r##".bits 16
+        mov [[3]], [[6]]
+        .byte 1, 2, 3, __pc__, __pc__
 "##
             )
         );
