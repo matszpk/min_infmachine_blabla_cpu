@@ -613,7 +613,7 @@ fn apply_changes(
         ChangePlace::Var => None,
         ChangePlace::InstrImm | ChangePlace::InstrImm2 | ChangePlace::InstrRel => {
             let old_nibble_count = old_nibble_count.unwrap_or(1);
-            let value = if place == ChangePlace::InstrImm {
+            let value = if place != ChangePlace::InstrRel {
                 value as u128
             } else {
                 let value = value - (code_pos + i128::from(old_nibble_count));
@@ -882,8 +882,9 @@ fn reserve_operand(
     let res_nibbles = if *hint_count < hints.len() {
         if hints[*hint_count].0 == stmt_no {
             if hints[*hint_count].1 == arg {
+                let ret = hints[*hint_count].2;
                 *hint_count += 1;
-                hints[*hint_count].2
+                ret
             } else {
                 1
             }
@@ -2363,6 +2364,16 @@ stop
         a = 34+b
         b = 21+c
         c = 112
+"##
+            )
+        );
+        assert_eq!(
+            Ok(vec![0x31, 0xa1, 0x21, 0xa]),
+            assemble_helper(
+                r##".bits 32
+        xor [a], [b]
+        a = 139
+        b = 145
 "##
             )
         );
