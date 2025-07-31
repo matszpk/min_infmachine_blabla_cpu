@@ -875,8 +875,15 @@ fn pass_assemble(
     let mut bits = 1usize; // must be set
     let mut new_hints = vec![];
     let mut code = vec![];
+    let mut hint_count = 0;
     // first pass
     for (si, stmt) in statements.into_iter().enumerate() {
+        if hint_count < hints.len() {
+            while hints[hint_count].0 < si {
+                // go to next hint
+                hint_count += 1;
+            }
+        }
         expr_ctx.add_variable::<i128>("__pc__", pc);
         match stmt {
             Statement::LabelDef(LabelDef(label)) => {
@@ -1177,6 +1184,24 @@ fn pass_assemble(
                                 instr_pc,
                                 pc,
                             );
+                            // reserve nibbles for operand
+                            let res_nibbles = if hint_count < hints.len() {
+                                if hints[hint_count].0 == si {
+                                    if hints[hint_count].1 == 0 {
+                                        hint_count += 1;
+                                        hints[hint_count].2
+                                    } else {
+                                        1
+                                    }
+                                } else {
+                                    1
+                                }
+                            } else {
+                                1
+                            };
+                            for _ in 0..res_nibbles {
+                                push_nibble(&mut code, &mut pc, 0);
+                            }
                         }
                         Err(ExprError::BadExpression(e1, e2)) => {
                             return Err(AssembleError::BadExpression(e1, e2));
@@ -1211,6 +1236,24 @@ fn pass_assemble(
                                 instr_pc,
                                 pc,
                             );
+                            // reserve nibbles for operand
+                            let res_nibbles = if hint_count < hints.len() {
+                                if hints[hint_count].0 == si {
+                                    if hints[hint_count].1 == 1 {
+                                        hint_count += 1;
+                                        hints[hint_count].2
+                                    } else {
+                                        1
+                                    }
+                                } else {
+                                    1
+                                }
+                            } else {
+                                1
+                            };
+                            for _ in 0..res_nibbles {
+                                push_nibble(&mut code, &mut pc, 0);
+                            }
                         }
                         Err(ExprError::BadExpression(e1, e2)) => {
                             return Err(AssembleError::BadExpression(e1, e2));
