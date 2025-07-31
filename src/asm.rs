@@ -723,12 +723,12 @@ fn resolve_expr<'a>(
             }
             if do_remove {
                 let (expr_dest, vmap) = unresolved_map.remove(&unres_id).unwrap();
-
                 let mut expr_ctx = Context::<TypeSet128>::new_with_types();
-                expr_ctx.add_variable::<i128>("__pc__", expr_dest.pc);
                 for (var, value) in vmap {
                     expr_ctx.add_variable(&var, value);
                 }
+                // always set PC after settng variables
+                expr_ctx.add_variable::<i128>("__pc__", expr_dest.pc);
                 let (expr, chp) = get_expr_dest(statements, expr_dest);
                 let new_res_val = expr_ctx.evaluate::<i128>(expr).map_err(|e| {
                     AssembleError::BadExpression(expr.to_string(), e.into_inner().to_string())
@@ -924,6 +924,7 @@ fn pass_assemble(
     // first pass
     for (si, stmt) in statements.into_iter().enumerate() {
         expr_ctx.add_variable::<i128>("__pc__", pc);
+        var_map.insert("__pc__".to_string(), (pc, true));
         match stmt {
             Statement::LabelDef(LabelDef(label)) => {
                 if var_map.insert(label.clone(), (pc, true)).is_none() {
@@ -1005,6 +1006,8 @@ fn pass_assemble(
                     if (pc & 1) != 0 {
                         pc += 1; // align to byte
                     }
+                    expr_ctx.add_variable::<i128>("__pc__", pc);
+                    var_map.insert("__pc__".to_string(), (pc, true));
                     let align = try_eval_expr_wrapper(&var_map, &mut expr_ctx, &align.0)?;
                     let fill = fill
                         .as_ref()
@@ -1027,6 +1030,8 @@ fn pass_assemble(
                     if (pc & 1) != 0 {
                         pc += 1; // align to byte
                     }
+                    expr_ctx.add_variable::<i128>("__pc__", pc);
+                    var_map.insert("__pc__".to_string(), (pc, true));
                     let offset = try_eval_expr_wrapper(&var_map, &mut expr_ctx, &offset.0)?;
                     let fill = fill
                         .as_ref()
@@ -1044,6 +1049,8 @@ fn pass_assemble(
                     if (pc & 1) != 0 {
                         pc += 1; // align to byte
                     }
+                    expr_ctx.add_variable::<i128>("__pc__", pc);
+                    var_map.insert("__pc__".to_string(), (pc, true));
                     let entry_len = match dtype {
                         DataDirective::DataByte => 1,
                         DataDirective::DataWord => 2,
@@ -2337,6 +2344,19 @@ stop
         // "##
         //             )
         //         );
+        assert_eq!(
+            Ok(vec![167, 0, 0xbe, 1, 232, 0]),
+            assemble_helper(
+                r##".bits 32
+        aa = 2*a+c
+        bb = 2*c
+        .word a, aa, bb+__pc__
+        a = 34+b
+        b = 21+c
+        c = 112
+"##
+            )
+        );
     }
 }
 
