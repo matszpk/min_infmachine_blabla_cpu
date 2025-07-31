@@ -868,7 +868,6 @@ fn pass_assemble(
     expr_ctx.add_variable::<i128>("__pc__", 0);
     // count counts nibbles (4-bit words)
     let mut pc: i128 = 0;
-    let mut hint_count = 0;
     let mut unres_id = 0;
     let mut bits = 1usize; // must be set
     let mut new_hints = vec![];
@@ -1216,16 +1215,9 @@ fn pass_assemble(
                 }
             }
         }
-        if hint_count < hints.len() {
-            while hints[hint_count].0 > si {
-                // go to next hint
-                hint_count += 1;
-            }
-        }
     }
-    // resolve
-    //
     new_hints.sort();
+    println!("Code: {:?}", code);
     Ok((code, new_hints))
 }
 
@@ -1242,18 +1234,21 @@ fn assemble(statements: &[Statement]) -> Result<Vec<u8>, AssembleError> {
     }
     let mut old_out: Option<Vec<u8>> = None;
     let mut old_hints = vec![];
+    let mut pass = 0;
     loop {
+        println!("Pass {}", pass);
         let (new_out, new_hints) = pass_assemble(statements, &old_hints)?;
-        if let Some(old_out) = old_out {
-            if old_out == new_out {
+        if let Some(old_out) = &old_out {
+            if *old_out == new_out {
                 // if final pass
                 break;
             }
         }
         old_out = Some(new_out);
         old_hints = new_hints;
+        pass += 1;
     }
-    Ok(vec![0])
+    Ok(old_out.unwrap())
 }
 
 #[cfg(test)]
@@ -2007,6 +2002,23 @@ mod tests {
                 ChangePlace::InstrRel,
                 0,
                 Some(2)
+            )
+        );
+    }
+
+    fn assemble_helper(input: &str) -> Result<Vec<u8>, String> {
+        let statements = parse_source_code(input).unwrap().1;
+        assemble(&statements).map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn test_assemble() {
+        assert_eq!(
+            Ok(vec![0x6f]),
+            assemble_helper(
+                r##".bits 16
+stop
+"##
             )
         );
     }
