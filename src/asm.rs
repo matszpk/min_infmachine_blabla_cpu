@@ -439,20 +439,29 @@ fn parse_directive(input: &str) -> VOIResult<Directive> {
     )(input)
 }
 
-fn parse_statement(input: &str) -> VOIResult<Statement> {
+fn parse_statement(input: &str) -> VOIResult<(Option<LabelDef>, Statement)> {
     context(
         "statement",
         terminated(
             alt((
-                map(parse_label_def, |stmt| Statement::LabelDef(stmt)),
-                map(parse_variable_def, |stmt| Statement::VariableDef(stmt)),
-                map(parse_directive, |stmt| Statement::Directive(stmt)),
-                map(parse_instruction, |stmt| Statement::Instr(stmt)),
+                map(
+                    pair(opt(parse_label_def), parse_variable_def),
+                    |(l, stmt)| (l, Statement::VariableDef(stmt)),
+                ),
+                map(pair(opt(parse_label_def), parse_directive), |(l, stmt)| {
+                    (l, Statement::Directive(stmt))
+                }),
+                map(
+                    pair(opt(parse_label_def), parse_instruction),
+                    |(l, stmt)| (l, Statement::Instr(stmt)),
+                ),
+                map(parse_label_def, |stmt| (None, Statement::LabelDef(stmt))),
             )),
             cut(alt((
                 value((), pair(cc::space0, cc::line_ending)),
                 value(
                     (),
+                    // comment
                     tuple((
                         cc::space0,
                         cc::char('#'),
@@ -470,6 +479,16 @@ fn parse_source_code(input: &str) -> VOIResult<Vec<Statement>> {
         many0(preceded(empty_or_comment, parse_statement)),
         empty_or_comment,
     ))(input)
+    .map(|(s, list)| {
+        let mut out = vec![];
+        for (label, stmt) in list {
+            if let Some(label) = label {
+                out.push(Statement::LabelDef(label));
+            }
+            out.push(stmt);
+        }
+        (s, out)
+    })
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -1774,62 +1793,114 @@ mod tests {
     #[test]
     fn test_parse_statement() {
         assert_eq!(
-            Statement::Instr(Instruction::MovIndInstr {
-                a: Operand("xx + b".to_string()),
-                b: Operand("yy + c".to_string())
-            }),
+            (
+                None,
+                Statement::Instr(Instruction::MovIndInstr {
+                    a: Operand("xx + b".to_string()),
+                    b: Operand("yy + c".to_string())
+                })
+            ),
             parse_statement("mov [[xx + b]], [[yy + c]]\n").unwrap().1,
         );
         assert_eq!(
-            Statement::Instr(Instruction::RelInstr {
-                mnem: RelMnemonic::InstrBcc,
-                a: Operand("ddc   ".to_string()),
-            }),
+            (
+                None,
+                Statement::Instr(Instruction::RelInstr {
+                    mnem: RelMnemonic::InstrBcc,
+                    a: Operand("ddc   ".to_string()),
+                })
+            ),
             parse_statement("   bcc   ddc   \n").unwrap().1,
         );
         assert_eq!(
-            Statement::Instr(Instruction::RelInstr {
-                mnem: RelMnemonic::InstrBcc,
-                a: Operand("ddc  ".to_string()),
-            }),
+            (
+                Some(LabelDef("xxxy".to_string())),
+                Statement::Instr(Instruction::RelInstr {
+                    mnem: RelMnemonic::InstrBcc,
+                    a: Operand("ddc   ".to_string()),
+                })
+            ),
+            parse_statement(" xxxy:  bcc   ddc   \n").unwrap().1,
+        );
+        assert_eq!(
+            (
+                None,
+                Statement::Instr(Instruction::RelInstr {
+                    mnem: RelMnemonic::InstrBcc,
+                    a: Operand("ddc  ".to_string()),
+                })
+            ),
             parse_statement("   bcc   ddc  # alala DDD \n").unwrap().1,
         );
         assert_eq!(
-            Statement::LabelDef(LabelDef("llcc".to_string())),
+            (None, Statement::LabelDef(LabelDef("llcc".to_string()))),
             parse_statement("   llcc:   \n").unwrap().1,
         );
         assert_eq!(
-            Statement::LabelDef(LabelDef("llcc".to_string())),
+            (None, Statement::LabelDef(LabelDef("llcc".to_string()))),
             parse_statement("   llcc:# dki5!!!  \n").unwrap().1,
         );
         assert_eq!(
-            Statement::VariableDef(VariableDef("lol".to_string(), "z*5  - 7   ".to_string())),
+            (
+                None,
+                Statement::VariableDef(VariableDef("lol".to_string(), "z*5  - 7   ".to_string()))
+            ),
             parse_statement("   lol = z*5 - 7   \n").unwrap().1,
         );
         assert_eq!(
-            Statement::VariableDef(VariableDef("lol".to_string(), "z*5  - 7".to_string())),
+            (
+                Some(LabelDef("ldx".to_string())),
+                Statement::VariableDef(VariableDef("lol".to_string(), "z*5  - 7   ".to_string()))
+            ),
+            parse_statement(" ldx:  lol = z*5 - 7   \n").unwrap().1,
+        );
+        assert_eq!(
+            (
+                None,
+                Statement::VariableDef(VariableDef("lol".to_string(), "z*5  - 7".to_string()))
+            ),
             parse_statement("lol=z*5 - 7\n").unwrap().1,
         );
         assert_eq!(
-            Statement::Directive(Directive::Data(
-                DataDirective::DataDword,
-                vec![
-                    Argument("a".to_string()),
-                    Argument("b".to_string()),
-                    Argument("c".to_string()),
-                ]
-            )),
+            (
+                None,
+                Statement::Directive(Directive::Data(
+                    DataDirective::DataDword,
+                    vec![
+                        Argument("a".to_string()),
+                        Argument("b".to_string()),
+                        Argument("c".to_string()),
+                    ]
+                ))
+            ),
             parse_statement(".int32 a,b,c\n").unwrap().1,
         );
         assert_eq!(
-            Statement::Directive(Directive::Data(
-                DataDirective::DataDword,
-                vec![
-                    Argument("a".to_string()),
-                    Argument("b".to_string()),
-                    Argument("c  ".to_string()),
-                ]
-            )),
+            (
+                Some(LabelDef("data".to_string())),
+                Statement::Directive(Directive::Data(
+                    DataDirective::DataDword,
+                    vec![
+                        Argument("a".to_string()),
+                        Argument("b".to_string()),
+                        Argument("c".to_string()),
+                    ]
+                ))
+            ),
+            parse_statement("data: .int32 a,b,c\n").unwrap().1,
+        );
+        assert_eq!(
+            (
+                None,
+                Statement::Directive(Directive::Data(
+                    DataDirective::DataDword,
+                    vec![
+                        Argument("a".to_string()),
+                        Argument("b".to_string()),
+                        Argument("c  ".to_string()),
+                    ]
+                ))
+            ),
             parse_statement(".int32 a,b,c  # xkdd03011#r^\n").unwrap().1,
         );
     }
@@ -2137,6 +2208,14 @@ mod tests {
             assemble_helper(
                 r##".bits 16
 stop
+"##
+            )
+        );
+        assert_eq!(
+            Ok(vec![0x6f]),
+            assemble_helper(
+                r##".bits 16
+start:   stop
 "##
             )
         );
