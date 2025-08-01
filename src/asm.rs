@@ -493,23 +493,23 @@ fn parse_source_code(input: &str) -> VOIResult<Vec<Statement>> {
 
 #[derive(thiserror::Error, Debug)]
 enum AssembleError {
-    #[error("Bad bits {0}")]
+    #[error("Bad bits: {0}")]
     BadBits(i128),
-    #[error("Label already defined {0}")]
+    #[error("Label {0} already defined")]
     DefinedLabel(String),
     #[error("Bad expression {0}: {1}")]
     BadExpression(String, String),
-    #[error("Unresolved in expression: {0}: {1:?}")]
+    #[error("Unresolved in expression {0}: {1:?}")]
     UnresolvedInExpression(String, Vec<String>),
     #[error("Variable resolvement to deep")]
     ResolvementTooDeep,
     #[error("First statement is not .bits")]
     FirstNotBits,
-    #[error("Bad alignment {0}")]
+    #[error("Bad alignment: {0}")]
     BadAlign(i128),
-    #[error("Bad offset {0}")]
+    #[error("Bad offset: {0}")]
     BadOffset(i128),
-    #[error("Bits too small {0}")]
+    #[error("Bits too small: {0}")]
     BitsTooSmall(usize),
     #[error("Unresolved variables: {0:?}")]
     UnresolvedVars(Vec<String>),
@@ -1237,7 +1237,7 @@ fn pass_assemble(
                                 (value, nibble_count)
                             };
                             if nibble_count > max_nibble_count {
-                                return Err(AssembleError::OperandTooLong(0));
+                                return Err(AssembleError::OperandTooLong(value as i128));
                             }
                             for i in 0..nibble_count {
                                 let nibble_val = u8::try_from(
@@ -2420,6 +2420,19 @@ start:   stop
             )
         );
         assert_eq!(
+            Ok(vec![0x7f, 0xd, 0xbc, 0xd, 0x7b, 0x43, 0xb3, 0x2, 69, 0]),
+            assemble_helper(
+                r##"start:
+        a=3455
+        .bits 32
+        b=61
+        c=5
+        d=b+c
+        .word a, a+b, a*c, a/c, d+3
+"##
+            )
+        );
+        assert_eq!(
             Ok(vec![0x3a, 0x3]),
             assemble_helper(
                 r##".bits 32
@@ -2563,6 +2576,181 @@ xxx:
         stop
         a = 3454
         xxx = 1
+"##
+            )
+        );
+        assert_eq!(
+            Ok(vec![0x4f, 0x5f, 0xac, 0x3c, 0x9]),
+            assemble_helper(
+                r##".bits 16
+        clc
+        sec
+        bcc __pc__+a
+        bcc __pc__-a
+        a = 3
+"##
+            )
+        );
+        //
+        // errors
+        assert_eq!(
+            Err("Bad bits: 333".to_string()),
+            assemble_helper(".bits 333\n")
+        );
+        assert_eq!(
+            Err("Bad bits: -16".to_string()),
+            assemble_helper(".bits -16\n")
+        );
+        assert_eq!(
+            Err("Bad bits: 2".to_string()),
+            assemble_helper(".bits 2\n")
+        );
+        assert_eq!(
+            Err("First statement is not .bits".to_string()),
+            assemble_helper(
+                r##".byte 111
+        .bits 16
+"##
+            )
+        );
+        assert_eq!(
+            Err("First statement is not .bits".to_string()),
+            assemble_helper(
+                r##"    clc
+        .bits 16
+"##
+            )
+        );
+        assert_eq!(
+            Err("Unresolved variables: [\"b\"]".to_string()),
+            assemble_helper(
+                r##".bits 16
+            .word 23+b
+"##
+            )
+        );
+        assert_eq!(
+            Err("Unresolved variables: [\"b\"]".to_string()),
+            assemble_helper(
+                r##".bits 16
+            a = 23+b
+"##
+            )
+        );
+        assert_eq!(
+            Err("Label __pc__ already defined".to_string()),
+            assemble_helper(
+                r##".bits 16
+__pc__:
+            clc
+"##
+            )
+        );
+        assert_eq!(
+            Err("Label __pc__ already defined".to_string()),
+            assemble_helper(
+                r##".bits 16
+__pc__ = 6
+            clc
+"##
+            )
+        );
+        assert_eq!(
+            Err("Label start already defined".to_string()),
+            assemble_helper(
+                r##".bits 16
+start:
+            clc
+start:
+"##
+            )
+        );
+        assert_eq!(
+            Err("Label start already defined".to_string()),
+            assemble_helper(
+                r##".bits 16
+start:
+            clc
+start = 1123
+"##
+            )
+        );
+        assert_eq!(
+            Err("Label start already defined".to_string()),
+            assemble_helper(
+                r##".bits 16
+start = 5811
+            clc
+start:
+"##
+            )
+        );
+        assert_eq!(
+            Err(concat!(
+                "Bad expression 833  - / 23: Evaluation error: Parser error: ",
+                "Parse error: Expected variable, literal, or '('"
+            )
+            .to_string()),
+            assemble_helper(
+                r##".bits 16
+start = 833 - / 23
+            clc
+"##
+            )
+        );
+        assert_eq!(
+            Err("Unresolved in expression a+b+c: [\"a\", \"b\", \"c\"]".to_string()),
+            assemble_helper(
+                r##".bits 16
+            .skip a+b+c
+"##
+            )
+        );
+        assert_eq!(
+            Err("Bad offset: -66".to_string()),
+            assemble_helper(
+                r##".bits 16
+            .skip -66
+"##
+            )
+        );
+        assert_eq!(
+            Err("Bad alignment: -24".to_string()),
+            assemble_helper(
+                r##".bits 16
+            .align -24
+"##
+            )
+        );
+        assert_eq!(
+            Err("Bits too small: 4".to_string()),
+            assemble_helper(
+                r##".bits 4
+            .mword 22
+"##
+            )
+        );
+        assert_eq!(
+            Err("Operand too long: 234842".to_string()),
+            assemble_helper(
+                r##".bits 16
+            push 234842
+"##
+            )
+        );
+        assert_eq!(
+            Err("Operand too long: 64".to_string()),
+            assemble_helper(
+                r##".bits 8
+            push 64
+"##
+            )
+        );
+        assert_eq!(
+            Err("Operand too long: -37771".to_string()),
+            assemble_helper(
+                r##".bits 16
+            push -37771
 "##
             )
         );
