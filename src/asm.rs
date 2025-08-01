@@ -517,6 +517,8 @@ enum AssembleError {
     TooManyPasses,
     #[error("Operand too long: {0}")]
     OperandTooLong(i128),
+    #[error("Operand too long: {0}")]
+    OperandTooLong2(String),
 }
 
 fn extract_vars_from_expr(expr: &str) -> Vec<String> {
@@ -1264,7 +1266,7 @@ fn pass_assemble(
                             let res_nibbles =
                                 reserve_operand(&mut code, &hints, &mut pc, &mut hint_count, si, 0);
                             if res_nibbles > max_nibble_count {
-                                return Err(AssembleError::OperandTooLong(0));
+                                return Err(AssembleError::OperandTooLong2(op1.clone()));
                             }
                         }
                         Err(ExprError::BadExpression(e1, e2)) => {
@@ -1307,7 +1309,7 @@ fn pass_assemble(
                             let res_nibbles =
                                 reserve_operand(&mut code, &hints, &mut pc, &mut hint_count, si, 1);
                             if res_nibbles > max_nibble_count {
-                                return Err(AssembleError::OperandTooLong(0));
+                                return Err(AssembleError::OperandTooLong2(op2.clone()));
                             }
                         }
                         Err(ExprError::BadExpression(e1, e2)) => {
@@ -2751,6 +2753,48 @@ start = 833 - / 23
             assemble_helper(
                 r##".bits 16
             push -37771
+"##
+            )
+        );
+        assert_eq!(
+            Err("Operand too long: b".to_string()),
+            assemble_helper(
+                r##".bits 16
+            push b
+            b=234842
+"##
+            )
+        );
+        assert_eq!(
+            Err("Operand too long: 234842".to_string()),
+            assemble_helper(
+                r##".bits 16
+            or [1], [234842]
+"##
+            )
+        );
+        assert_eq!(
+            Err("Operand too long: 64".to_string()),
+            assemble_helper(
+                r##".bits 8
+            or [1], [64]
+"##
+            )
+        );
+        assert_eq!(
+            Err("Operand too long: -37771".to_string()),
+            assemble_helper(
+                r##".bits 16
+            or [1], [-37771]
+"##
+            )
+        );
+        assert_eq!(
+            Err("Operand too long: b".to_string()),
+            assemble_helper(
+                r##".bits 16
+            or [1], [b]
+            b=234842
 "##
             )
         );
