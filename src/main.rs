@@ -1094,6 +1094,9 @@ pub fn ma_tb0_adc_2pack(b: &mut MIStdSVHBuilder) {
 //     6: STOP
 //     7: STOP
 //
+// Flag C modified by ADC, SBC, ROR, CLC, SEC.
+// FLag Z modified by MOV, XOR, ADC, SBC, AND, OR, PUSH, POP, LDSP, WLEN.
+//
 // Default stack position: (1<<N)-1. Stack move backward.
 //
 // Internals:
