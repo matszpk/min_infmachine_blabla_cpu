@@ -2815,6 +2815,28 @@ start = 833 - / 23
 "##
             )
         );
+        assert_eq!(
+            Ok(vec![
+                0xc6, 0xe3, 0x66, 0xa4, 0x63, 0xc3, 0x76, 0x37, 0x1f, 0x33, 0xf1, 0x36, 0x35, 0xf5,
+                0x45, 0xb5
+            ]),
+            assemble_helper(
+                r##".bits 16
+        mov [a],[b]
+        mov [c],[d]
+        mov [e],[f]
+        mov [g],[h]
+        a=4
+        b=51
+        c=166
+        d=2291
+        e=3839
+        f=29401
+        g=31467
+        h=1893
+"##
+            )
+        );
     }
 }
 
