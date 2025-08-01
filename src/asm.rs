@@ -1028,8 +1028,6 @@ fn pass_assemble(
                     if (pc & 1) != 0 {
                         pc += 1; // align to byte
                     }
-                    expr_ctx.add_variable::<i128>("__pc__", pc);
-                    var_map.insert("__pc__".to_string(), (pc, true));
                     let align = try_eval_expr_wrapper(&var_map, &mut expr_ctx, &align.0)?;
                     let fill = fill
                         .as_ref()
@@ -1052,8 +1050,6 @@ fn pass_assemble(
                     if (pc & 1) != 0 {
                         pc += 1; // align to byte
                     }
-                    expr_ctx.add_variable::<i128>("__pc__", pc);
-                    var_map.insert("__pc__".to_string(), (pc, true));
                     let offset = try_eval_expr_wrapper(&var_map, &mut expr_ctx, &offset.0)?;
                     let fill = fill
                         .as_ref()
