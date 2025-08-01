@@ -10,6 +10,58 @@ use nom::{
 
 use somni_expr::{Context, TypeSet128};
 
+// Assembler:
+// Symbols are labels and variables. Variables are used only while assemblying and they are
+// symbols with values (likewise labels).
+// Special label is '__pc__' or '$'. It is current position.
+// __pc__ is current position points to nibble (4-bit word) in generated code.
+// Directives aligns current position to byte.
+// Labels and variables identifier are C language  style identifiers
+// (first character is '_' or alphabetic and next can be '_', alphanumeric).
+// Directives:
+// .bits BITS - specify minimal number of bits for machine. It must be power of 2.
+// This directive must be first before instruction or other directive.
+// .align ALIGN[, FILL] - aligns position to given ALIGN-byte boundary with filling by FILL
+// byte value.
+// .skip OFFSET[, FILL] - skips position by OFFSET with filling by FILL byte value.
+// Offset must be non-negative.
+// .space OFFSET[, FILL] - same as .skip.
+// Data directives:
+// directive DATA0,DATA1,...... - put to code data.
+// '.byte', '.int8' - put bytes. Element are bytes.
+// '.word', '.int16' - put words. Element are 16-bit words.
+// '.dword', '.int32' - put double words. Element are 32-bit words.
+// '.qword', '.int64' - put quad words. Element are 64-bit words.
+// '.oword', '.int128' - put octo words. Element are 128-bit words.
+// '.mword', '.mint' - put machine words. Element are machine bit words.
+// Mnemonic are in lowercase.
+// Instruction formats:
+// mov [[dest]], [[source]]
+// xor [dest], [source]
+// adc [dest], [source]
+// sbc [dest], [source]
+// and [dest], [source]
+// or [dest], [source]
+// mov [dest], [source]
+// mov [dest], value
+// push [source]
+// jmp [addr]
+// pop [dest]
+// push value
+// bcc code_pos
+// bne code_pos
+// call code_pos
+// ror [dest]
+// ldsp [dest]
+// wlen [dest]
+// ret
+// clc
+// sec
+// stop
+// stop2
+// 'dest' is destination, 'source' source, 'value' is immediate value, 'code_pos' code position,
+// 'addr' - address (for indirect address).
+
 //
 // history of assignment:
 // labels only once defined.
@@ -165,8 +217,9 @@ fn parse_expr(input: &str) -> VOIResult<String> {
                     || c == '='
                     || c == '<'
                     || c == '>'
+                    || c == '$'
             }),
-            |x: &str| x.replace("-", " -"),
+            |x: &str| x.replace("-", " -").replace("$", " __pc__ "),
         ),
     )(input)
 }
@@ -495,6 +548,8 @@ fn parse_source_code(input: &str) -> VOIResult<Vec<Statement>> {
 enum AssembleError {
     #[error("Bad bits: {0}")]
     BadBits(i128),
+    #[error("Bits already defined")]
+    BitsAlreadyDefined,
     #[error("Label {0} already defined")]
     DefinedLabel(String),
     #[error("Bad expression {0}: {1}")]
@@ -945,6 +1000,7 @@ fn pass_assemble(
     let mut code = vec![];
     let mut hint_count = 0;
     let mut max_nibble_count = 0;
+    let mut bits_defined = false;
     // first pass
     for (si, stmt) in statements.into_iter().enumerate() {
         expr_ctx.add_variable::<i128>("__pc__", pc);
@@ -1016,6 +1072,9 @@ fn pass_assemble(
             }
             Statement::Directive(dir) => match dir {
                 Directive::Bits(expr) => {
+                    if bits_defined {
+                        return Err(AssembleError::BitsAlreadyDefined);
+                    }
                     let value = try_eval_expr_wrapper(&var_map, &mut expr_ctx, &expr.0)?;
                     if value.count_ones() != 1
                         || value < 4
@@ -1025,6 +1084,7 @@ fn pass_assemble(
                     }
                     bits = usize::try_from(value).unwrap();
                     max_nibble_count = u8::try_from(std::cmp::min(bits / 3, 128 / 3)).unwrap();
+                    bits_defined = true;
                 }
                 Directive::Align(align, fill) => {
                     if (pc & 1) != 0 {
@@ -1374,6 +1434,13 @@ mod tests {
                 b: Operand("yy + c".to_string())
             },
             parse_instruction("mov [[xx + b]], [[yy + c]]").unwrap().1,
+        );
+        assert_eq!(
+            Instruction::MovIndInstr {
+                a: Operand(" __pc__  + b".to_string()),
+                b: Operand("yy + c".to_string())
+            },
+            parse_instruction("mov [[$ + b]], [[yy + c]]").unwrap().1,
         );
         assert_eq!(
             Instruction::MovIndInstr {
@@ -2372,6 +2439,41 @@ start:   stop
         stop
         stop2
         bcc __pc__+5
+"##
+            )
+        );
+        assert_eq!(
+            Ok(vec![
+                0xb0, 0x1e, 0xad, 0xd2, 0x3a, 0xad, 0xd4, 0x5a, 0xad, 0xd6, 0x7a, 0xda, 0xb8, 0xb9,
+                0xba, 0xcb, 0xfc, 0xfd, 0xbe, 0x0f, 0xfe, 0xe1, 0x2f, 0xfe, 0xf3, 0xf4, 0xf5, 0xf6,
+                0xc7, 0xe
+            ]),
+            assemble_helper(
+                r##".bits 16
+        mov [[3]], [[6]]
+        xor [5], [2]
+        adc [5], [2]
+        sbc [5], [2]
+        and [5], [2]
+        or [5], [2]
+        mov [5], [2]
+        mov [5], 2
+        push [3]
+        jmp [3]
+        pop [3]
+        push 4
+        bcc $-2
+        bne $-2
+        call 3
+        ror [6]
+        ldsp [6]
+        wlen [6]
+        ret
+        clc
+        sec
+        stop
+        stop2
+        bcc $+5
 "##
             )
         );
