@@ -596,9 +596,9 @@ fn get_expr_dest(statements: &[Statement], dest: ExprDest) -> (&str, ChangePlace
             }
             Instruction::MovImmInstr { a, b } => {
                 if dest.arg_no == 0 {
-                    (&a.0, ChangePlace::InstrImm)
+                    (&b.0, ChangePlace::InstrImm)
                 } else {
-                    (&b.0, ChangePlace::InstrImm2)
+                    (&a.0, ChangePlace::InstrImm2)
                 }
             }
             Instruction::Abs2Instr { a, b, .. } => {
@@ -813,6 +813,7 @@ fn try_eval_expr(
     let mut unresolved = vec![];
     for var in &vars {
         if !var_map.contains_key(var.as_str()) {
+            // println!("  ExUnr: {:?}", var);
             unresolved.push(var.clone());
         }
     }
@@ -2599,10 +2600,7 @@ xxx:
             Err("Bad bits: -16".to_string()),
             assemble_helper(".bits -16\n")
         );
-        assert_eq!(
-            Err("Bad bits: 2".to_string()),
-            assemble_helper(".bits 2\n")
-        );
+        assert_eq!(Err("Bad bits: 2".to_string()), assemble_helper(".bits 2\n"));
         assert_eq!(
             Err("First statement is not .bits".to_string()),
             assemble_helper(
@@ -2791,6 +2789,29 @@ start = 833 - / 23
                 r##".bits 16
             or [1], [b]
             b=234842
+"##
+            )
+        );
+        //
+        assert_eq!(
+            Ok(vec![
+                0x37, 0xce, 0x37, 0x36, 0x6c, 0xa4, 0x17, 0x33, 0xf1, 0x77, 0xf3, 0x57, 0x54, 0x3b,
+                0x35, 0xf5
+            ]),
+            assemble_helper(
+                r##".bits 16
+        mov [a],b
+        mov [c],d
+        mov [e],f
+        mov [g],h
+        a=4
+        b=51
+        c=166
+        d=2291
+        e=3839
+        f=29401
+        g=31467
+        h=1893
 "##
             )
         );
