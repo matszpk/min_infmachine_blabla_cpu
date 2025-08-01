@@ -15,6 +15,13 @@ use somni_expr::{Context, TypeSet128};
 // symbols with values (likewise labels).
 // Special label is '__pc__' or '$'. It is current position.
 // __pc__ is current position points to nibble (4-bit word) in generated code.
+// Variables can be defined multiple times. Labels and variables can defined later after
+// first usage. They will be resolved later and code changes going to be applied.
+//
+// BUG: If variable depends on other label of variable and first and second not resolved
+// at first usage then calculation includes later value of other defined variable at
+// defined at first usage of first variable.
+//
 // Directives aligns current position to byte.
 // Labels and variables identifier are C language  style identifiers
 // (first character is '_' or alphabetic and next can be '_', alphanumeric).
