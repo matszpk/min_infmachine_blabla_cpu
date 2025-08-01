@@ -595,6 +595,7 @@ fn get_expr_dest(statements: &[Statement], dest: ExprDest) -> (&str, ChangePlace
                 }
             }
             Instruction::MovImmInstr { a, b } => {
+                // in MOV [imm],imm operands in reverse order!
                 if dest.arg_no == 0 {
                     (&b.0, ChangePlace::InstrImm)
                 } else {
