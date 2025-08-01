@@ -2396,6 +2396,19 @@ xxx:
 "##
             )
         );
+        assert_eq!(
+            Ok(vec![0x41, 0x7a, 0xda, 0x94, 0x0f, 0x76, 0xe5, 0x6f]),
+            assemble_helper(
+                r##".bits 16
+        xor [20], [23]
+        bne xxx
+        ror [a]
+xxx:
+        stop
+        a = 3454
+"##
+            )
+        );
     }
 }
 
