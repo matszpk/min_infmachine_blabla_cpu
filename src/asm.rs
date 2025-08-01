@@ -2380,6 +2380,22 @@ stop
 "##
             )
         );
+        assert_eq!(
+            Ok(vec![
+                0x41, 0x7a, 0xda, 0xb2, 0x51, 0x0a, 0xfb, 0x10, 0xfb, 0x30, 0xfc, 0x6
+            ]),
+            assemble_helper(
+                r##".bits 16
+        xor [20], [23]  # pc=0
+        bne xxx         # pc=5
+        xor [21], [24]  # pc=8
+        ror [25]        # pc=13
+        ror [35]        # pc=17
+xxx:
+        stop            # pc=21
+"##
+            )
+        );
     }
 }
 
