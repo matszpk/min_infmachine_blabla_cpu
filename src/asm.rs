@@ -1935,6 +1935,8 @@ start:
 some:       sec     # next
 lol:        x=6     # some other
 hehe:       .dword 331
+# xxx
+# wow
 "##
             )
             .unwrap()
