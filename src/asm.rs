@@ -1324,7 +1324,6 @@ fn pass_assemble(
         return Err(AssembleError::UnresolvedVars(unres));
     }
     new_hints.sort();
-    println!("Code: {:?}", code);
     Ok((code, new_hints))
 }
 
@@ -2547,6 +2546,23 @@ xxx:
 xxx:
         stop
         a = 3454
+"##
+            )
+        );
+        assert_eq!(
+            Ok(vec![
+                0x91, 0x2a, 0xcb, 0xd3, 0xde, 0xa5, 0x0f, 0x76, 0xe5, 0x6f
+            ]),
+            assemble_helper(
+                r##".bits 16
+        xor [1], [2]
+        adc [3], [4]
+        sbc [5], [6]
+        bne xxx
+        ror [a]
+        stop
+        a = 3454
+        xxx = 1
 "##
             )
         );
