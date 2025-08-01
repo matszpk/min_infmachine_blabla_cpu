@@ -1905,6 +1905,43 @@ mod tests {
         );
     }
 
+    #[test]
+    fn test_parse_source_code() {
+        assert_eq!(
+            vec![
+                Statement::Directive(Directive::Bits(Argument("8".to_string()))),
+                Statement::LabelDef(LabelDef("start".to_string())),
+                Statement::Instr(Instruction::ImplInstr {
+                    mnem: ImplMnemonic::InstrClc
+                }),
+                Statement::LabelDef(LabelDef("some".to_string())),
+                Statement::Instr(Instruction::ImplInstr {
+                    mnem: ImplMnemonic::InstrSec
+                }),
+                Statement::LabelDef(LabelDef("lol".to_string())),
+                Statement::VariableDef(VariableDef("x".to_string(), "6     ".to_string())),
+                Statement::LabelDef(LabelDef("hehe".to_string())),
+                Statement::Directive(Directive::Data(
+                    DataDirective::DataDword,
+                    vec![Argument("331".to_string())]
+                )),
+            ],
+            parse_source_code(
+                r##".bits 8
+start:
+# xxxx
+# yyyyy
+            clc
+some:       sec     # next
+lol:        x=6     # some other
+hehe:       .dword 331
+"##
+            )
+            .unwrap()
+            .1
+        );
+    }
+
     fn to_string_helper<T: ToString, It: IntoIterator<Item = T>>(v: It) -> Vec<String> {
         v.into_iter().map(|x| x.to_string()).collect()
     }
@@ -2058,6 +2095,10 @@ mod tests {
         assert_eq!(
             (vec![0, 0, 11, 0, 0], Some(1)),
             apply_changes_helper(16, vec![0, 0, 0, 0, 0], 4, ChangePlace::InstrImm, 3, None)
+        );
+        assert_eq!(
+            (vec![0, 0, 11, 0, 0], Some(1)),
+            apply_changes_helper(16, vec![0, 0, 0, 0, 0], 4, ChangePlace::InstrImm2, 3, None)
         );
         assert_eq!(
             (vec![0, 0, 0x2b, 0, 0], Some(1)),
