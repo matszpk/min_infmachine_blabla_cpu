@@ -2838,6 +2838,47 @@ start = 833 - / 23
 "##
             )
         );
+        // instructions
+        assert_eq!(
+            Ok(vec![
+                0xb0, 0x1e, 0xad, 0xd2, 0x3a, 0xad, 0xd4, 0x5a, 0xad, 0xd6, 0x7a, 0xda, 0xb8, 0xb9,
+                0xba, 0xcb, 0xfc, 0xfd, 0xbe, 0x0f, 0xfe, 0xe1, 0x2f, 0xfe, 0xf3, 0xf4, 0xf5, 0xf6,
+                0xc7, 0xe
+            ]),
+            assemble_helper(
+                r##".bits 16
+        mov [[t3]], [[t6]]
+        xor [t5], [t2]
+        adc [t5], [t2]
+        sbc [t5], [t2]
+        and [t5], [t2]
+        or [t5], [t2]
+        mov [t5], [t2]
+        mov [t5], t2
+        push [t3]
+        jmp [t3]
+        pop [t3]
+        push t4
+        bcc __pc__-t2
+        bne __pc__-t2
+        call t3
+        ror [t6]
+        ldsp [t6]
+        wlen [t6]
+        ret
+        clc
+        sec
+        stop
+        stop2
+        bcc __pc__+t5
+        t2=2
+        t3=3
+        t4=4
+        t5=5
+        t6=6
+"##
+            )
+        );
     }
 }
 
