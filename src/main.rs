@@ -11,48 +11,48 @@ thread_local! {
     static MACRO_GCOUNTER: Cell<u128> = Cell::new(0);
 }
 
-pub(crate) fn get_inc_gcounter() -> u128 {
+fn get_inc_gcounter() -> u128 {
     let old = GCOUNTER.get();
     GCOUNTER.set(old + 1);
     old
 }
 
-pub(crate) fn get_gcounter() -> u128 {
+fn get_gcounter() -> u128 {
     GCOUNTER.get()
 }
 
-pub fn anon_local_labels(b: &mut MIStdSVHBuilder) -> LocalLabels<MIStdSVHBuilder, String> {
+fn anon_local_labels(b: &mut MIStdSVHBuilder) -> LocalLabels<MIStdSVHBuilder, String> {
     let label = format!("__anon_{}__", get_inc_gcounter());
     let mut l = LocalLabels::new(b, &label);
     l.l("__start__");
     l
 }
 
-pub fn next_start() -> String {
+fn next_start() -> String {
     format!("__anon_{}__:__start__", get_gcounter())
 }
 
-pub fn to_start(b: &mut MIStdSVHBuilder, tb: bool) {
+fn to_start(b: &mut MIStdSVHBuilder, tb: bool) {
     let bb = minf_db(tb);
     b.i(bb);
     b.i((bb, 1isize, 0isize)); // go to start of mem_address
 }
 
-pub fn back_to_one(b: &mut MIStdSVHBuilder, tb: bool) {
+fn back_to_one(b: &mut MIStdSVHBuilder, tb: bool) {
     let bb = minf_db(tb);
     let br = minf_dr(tb);
     b.i(br);
     b.i((bb, MINF_MR, -1isize, 1isize));
 }
 
-pub fn forward_to_one(b: &mut MIStdSVHBuilder, tb: bool) {
+fn forward_to_one(b: &mut MIStdSVHBuilder, tb: bool) {
     let rf = minf_drf(tb);
     let bb = minf_db(tb);
     b.i(rf);
     b.i((rf, bb, 0isize, 1isize));
 }
 
-pub fn inc_mem_address(b: &mut MIStdSVHBuilder) {
+fn inc_mem_address(b: &mut MIStdSVHBuilder) {
     let mut l = anon_local_labels(b);
     l.l("loop0");
     l.i(MINF_MAR); // read mem_address
@@ -62,7 +62,7 @@ pub fn inc_mem_address(b: &mut MIStdSVHBuilder) {
     to_start(b, false);
 }
 
-pub fn dec_mem_address(b: &mut MIStdSVHBuilder) {
+fn dec_mem_address(b: &mut MIStdSVHBuilder) {
     let mut l = anon_local_labels(b);
     l.l("loop0");
     l.i(MINF_MAR); // read mem_address
@@ -74,7 +74,7 @@ pub fn dec_mem_address(b: &mut MIStdSVHBuilder) {
 
 // from_end - start from end of previous pack
 // to_end - go to end of this pack, otherwise skip all pack (to start next pack).
-pub fn skip_pack_forward(
+fn skip_pack_forward(
     b: &mut MIStdSVHBuilder,
     tb: bool,
     field_num: usize,
@@ -103,7 +103,7 @@ pub fn skip_pack_forward(
 // from_end - start from end of next pack
 // to_end - go to end of previous pack, otherwise go to stack this pack.
 // position must be at end of pack
-pub fn skip_pack_backward(
+fn skip_pack_backward(
     b: &mut MIStdSVHBuilder,
     tb: bool,
     field_num: usize,
@@ -131,7 +131,7 @@ pub fn skip_pack_backward(
     ));
 }
 
-pub fn skip_pack_backward_with_sec_pack(
+fn skip_pack_backward_with_sec_pack(
     b: &mut MIStdSVHBuilder,
     tb: bool,
     field_num: usize,
@@ -162,7 +162,7 @@ pub fn skip_pack_backward_with_sec_pack(
 }
 
 // input_state_num = 1, output_state_num = 1
-pub fn copy_pack(
+fn copy_pack(
     b: &mut MIStdSVHBuilder,
     tb: bool,
     revdir: bool,
@@ -254,7 +254,7 @@ pub fn copy_pack(
 }
 
 // move fields: field[(X+1)%field_num] = field[X]
-pub fn rotl_fields_pack(b: &mut MIStdSVHBuilder, tb: bool, field_num: usize) {
+fn rotl_fields_pack(b: &mut MIStdSVHBuilder, tb: bool, field_num: usize) {
     let mut l = anon_local_labels(b);
     let drf = minf_drf(tb);
     let db = minf_db(tb);
@@ -356,7 +356,7 @@ fn xxc_fast_pack<IntoRel>(
 }
 
 // input_state_num = 1, output_state_num = 2
-pub fn inc_fast_pack<IntoRel>(
+fn inc_fast_pack<IntoRel>(
     b: &mut MIStdSVHBuilder,
     tb: bool,
     field_num: usize,
@@ -621,7 +621,7 @@ where
 /// jump to particular jump. Jump in form: (label, var_state).
 /// Start and state_num.
 // input_state_num = initial_state_num, output_state_num = initial_state_num
-pub fn process_pack<IntoRel, IntoRel2>(
+fn process_pack<IntoRel, IntoRel2>(
     b: &mut MIStdSVHBuilder,
     tb: bool,
     revdir: bool,
@@ -685,7 +685,7 @@ pub fn process_pack<IntoRel, IntoRel2>(
     l.l("end0");
 }
 
-pub fn to_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) {
+fn to_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) {
     let mut l = anon_local_labels(b);
     let drf = MINF_TBRF;
     assert!(field < field_num);
@@ -703,7 +703,7 @@ pub fn to_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) 
     l.l("end");
 }
 
-pub fn to_memaddr_neg_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) {
+fn to_memaddr_neg_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) {
     let mut l = anon_local_labels(b);
     let drf = MINF_TBRF;
     assert!(field < field_num);
@@ -721,7 +721,7 @@ pub fn to_memaddr_neg_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usi
     l.l("end");
 }
 
-pub fn from_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) {
+fn from_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize) {
     let mut l = anon_local_labels(b);
     let drf = MINF_TBRF;
     let (drw0, drw1) = (MINF_TBRW0, MINF_TBRW1);
@@ -741,7 +741,7 @@ pub fn from_memaddr_pack(b: &mut MIStdSVHBuilder, field_num: usize, field: usize
 }
 
 // load from memory to pack without mem_address overflowing.
-pub fn load_no_pack(
+fn load_no_pack(
     b: &mut MIStdSVHBuilder,
     revdir: bool,
     mem_revdir: bool,
@@ -791,7 +791,7 @@ pub fn load_no_pack(
 }
 
 // store data without mem_address overflowing.
-pub fn store_no_pack(
+fn store_no_pack(
     b: &mut MIStdSVHBuilder,
     revdir: bool,
     mem_revdir: bool,
@@ -845,7 +845,7 @@ pub fn store_no_pack(
 }
 
 // init_state=1 for checking
-pub fn ifzero_pack<IntoRel>(
+fn ifzero_pack<IntoRel>(
     b: &mut MIStdSVHBuilder,
     tb: bool,
     revdir: bool,
@@ -868,7 +868,7 @@ pub fn ifzero_pack<IntoRel>(
     );
 }
 
-pub fn andorxor_2pack(b: &mut MIStdSVHBuilder) {
+fn andorxor_2pack(b: &mut MIStdSVHBuilder) {
     let mut l = anon_local_labels(b);
     let drf = MINF_TBRF;
     let dr = MINF_TBR;
@@ -901,7 +901,7 @@ pub fn andorxor_2pack(b: &mut MIStdSVHBuilder) {
 }
 
 // ADC - add with carry, state is carry
-pub fn adc_pack<IntoRel>(
+fn adc_pack<IntoRel>(
     b: &mut MIStdSVHBuilder,
     tb: bool,
     field_num: usize,
@@ -933,7 +933,7 @@ pub fn adc_pack<IntoRel>(
 }
 
 // SBC - subtract with carry (A-B-!C), state is carry
-pub fn sbc_pack<IntoRel>(
+fn sbc_pack<IntoRel>(
     b: &mut MIStdSVHBuilder,
     tb: bool,
     field_num: usize,
@@ -964,7 +964,7 @@ pub fn sbc_pack<IntoRel>(
     );
 }
 
-pub fn ror_2pack(b: &mut MIStdSVHBuilder) {
+fn ror_2pack(b: &mut MIStdSVHBuilder) {
     let mut l = anon_local_labels(b);
     let dr = MINF_TBR;
     let db = MINF_TBB;
@@ -984,7 +984,7 @@ pub fn ror_2pack(b: &mut MIStdSVHBuilder) {
     l.i((MINF_MR, l.t("loop0"), 1isize));
 }
 
-pub fn ma_tb0_adc_2pack(b: &mut MIStdSVHBuilder) {
+fn ma_tb0_adc_2pack(b: &mut MIStdSVHBuilder) {
     let mut loc = anon_local_labels(b);
     loc.switch(2);
     loc.l("add_loop");
@@ -1118,9 +1118,9 @@ pub fn ma_tb0_adc_2pack(b: &mut MIStdSVHBuilder) {
 // Make operation. Clear lower bits in mem_address. Store result to imm1].
 // Important: Do not carry higher bits of mem_address while loading.
 
-pub const INT_STACK_LEN: usize = 4;
+const INT_STACK_LEN: usize = 4;
 
-pub fn blabla_init(builder: &mut MIStdSVHBuilder) {
+fn blabla_init(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_init");
     // skip internal stack
     loc.i(MINF_TBRW1);
@@ -1227,7 +1227,7 @@ pub fn blabla_init(builder: &mut MIStdSVHBuilder) {
     back_to_one(&mut loc.b, true);
 }
 
-pub fn add_blabla_to_pack1(builder: &mut MIStdSVHBuilder, copy: usize) {
+fn add_blabla_to_pack1(builder: &mut MIStdSVHBuilder, copy: usize) {
     // if routine then number of calls must not be greater than 4 because it uses MA stack.
     let name = if copy != 0 {
         format!("blabla_to_pack1{}", copy)
@@ -1250,7 +1250,7 @@ pub fn add_blabla_to_pack1(builder: &mut MIStdSVHBuilder, copy: usize) {
     fb.i((MINF_TBRF, ret));
 }
 
-pub fn add_blabla_back_to_stack_top(builder: &mut MIStdSVHBuilder, copy: usize) {
+fn add_blabla_back_to_stack_top(builder: &mut MIStdSVHBuilder, copy: usize) {
     // if routine then number of calls must not be greater than 4 because it uses MA stack.
     let name = if copy != 0 {
         format!("blabla_back_to_stack_top{}", copy)
@@ -1273,7 +1273,7 @@ pub fn add_blabla_back_to_stack_top(builder: &mut MIStdSVHBuilder, copy: usize) 
     fb.i((MINF_TBB, MINF_MR, -1isize, ret));
 }
 
-pub fn add_blabla_back_to_stack_top_p2(builder: &mut MIStdSVHBuilder, copy: usize) {
+fn add_blabla_back_to_stack_top_p2(builder: &mut MIStdSVHBuilder, copy: usize) {
     // if routine then number of calls must not be greater than 4 because it uses MA stack.
     let name = if copy != 0 {
         format!("blabla_back_to_stack_top_p2_{}", copy)
@@ -1297,7 +1297,7 @@ pub fn add_blabla_back_to_stack_top_p2(builder: &mut MIStdSVHBuilder, copy: usiz
     fb.i((MINF_TBB, MINF_MR, -1isize, ret));
 }
 
-pub fn add_blabla_back_to_bits_bits(builder: &mut MIStdSVHBuilder) {
+fn add_blabla_back_to_bits_bits(builder: &mut MIStdSVHBuilder) {
     let (fb, ret) = builder.add_routine("blabla_back_to_bits_bits", false);
     let mut fb = fb.borrow_mut();
     skip_pack_backward(&mut fb, true, 2, true, true);
@@ -1310,7 +1310,7 @@ pub fn add_blabla_back_to_bits_bits(builder: &mut MIStdSVHBuilder) {
     fb.i((MINF_TBRF, ret));
 }
 
-pub fn add_blabla_back_to_flags_end(builder: &mut MIStdSVHBuilder) {
+fn add_blabla_back_to_flags_end(builder: &mut MIStdSVHBuilder) {
     let (fb, ret) = builder.add_routine("blabla_back_to_flags_end", false);
     let mut fb = fb.borrow_mut();
     skip_pack_backward(&mut fb, true, 2, true, true);
@@ -1318,7 +1318,7 @@ pub fn add_blabla_back_to_flags_end(builder: &mut MIStdSVHBuilder) {
     fb.i((MINF_TBB, ret));
 }
 
-pub fn add_blabla_push_part(builder: &mut MIStdSVHBuilder) {
+fn add_blabla_push_part(builder: &mut MIStdSVHBuilder) {
     let (fb, ret) = builder.add_routine("blabla_push_part", false);
     let mut fb = fb.borrow_mut();
     fb.i(MINF_TBRF);
@@ -1334,7 +1334,7 @@ pub fn add_blabla_push_part(builder: &mut MIStdSVHBuilder) {
     fb.i((MINF_MR, ret));
 }
 
-pub fn add_blabla_pop_part(builder: &mut MIStdSVHBuilder) {
+fn add_blabla_pop_part(builder: &mut MIStdSVHBuilder) {
     let (fb, ret) = builder.add_routine("blabla_pop_part", false);
     let mut fb = fb.borrow_mut();
     fb.i(MINF_TBRF);
@@ -1351,7 +1351,7 @@ pub fn add_blabla_pop_part(builder: &mut MIStdSVHBuilder) {
 }
 
 // copy PC to mem_address
-pub fn blabla_pc_to_ma(builder: &mut MIStdSVHBuilder) {
+fn blabla_pc_to_ma(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_pc_to_ma");
     loc.l("start");
     loc.b.call_01("blabla_to_pack1", MINF_MR);
@@ -1364,7 +1364,7 @@ pub fn blabla_pc_to_ma(builder: &mut MIStdSVHBuilder) {
     to_start(&mut loc.b, false);
 }
 
-pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
+fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_load_opcode");
     // after end of workspace
     loc.l("start");
@@ -1408,7 +1408,7 @@ pub fn blabla_load_opcode(builder: &mut MIStdSVHBuilder) {
     loc.l("endload");
 }
 
-pub fn add_blabla_swap_pack(builder: &mut MIStdSVHBuilder) {
+fn add_blabla_swap_pack(builder: &mut MIStdSVHBuilder) {
     // if routine then number of calls must not be greater than 2 because it uses MA stack.
     builder.add_routine_local("blabla_swap_pack", false, |mut loc, ret| {
         loc.l("start");
@@ -1419,7 +1419,7 @@ pub fn add_blabla_swap_pack(builder: &mut MIStdSVHBuilder) {
     });
 }
 
-pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
+fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
     builder.add_routine_local("blabla_load_arg", true, |mut loc, ret| {
         loc.l("start");
         // set new stack top
@@ -1461,7 +1461,7 @@ pub fn add_blabla_load_arg(builder: &mut MIStdSVHBuilder) {
     });
 }
 
-pub fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
+fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_load_instr_args");
     loc.l("start");
     // at after opcode
@@ -1522,7 +1522,7 @@ pub fn blabla_load_instr_args(builder: &mut MIStdSVHBuilder) {
     loc.l("end");
 }
 
-pub fn blabla_ma_to_pc(builder: &mut MIStdSVHBuilder) {
+fn blabla_ma_to_pc(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_ma_to_pc");
     loc.l("start");
     loc.b.call_01("blabla_to_pack1", MINF_MR);
@@ -1541,7 +1541,7 @@ pub fn blabla_ma_to_pc(builder: &mut MIStdSVHBuilder) {
     loc.l("end");
 }
 
-pub fn add_blabla_load_indirect(builder: &mut MIStdSVHBuilder) {
+fn add_blabla_load_indirect(builder: &mut MIStdSVHBuilder) {
     builder.add_routine_local("blabla_load_indirect", true, |mut loc, ret| {
         loc.l("start");
         // set new stack top
@@ -1582,7 +1582,7 @@ pub fn add_blabla_load_indirect(builder: &mut MIStdSVHBuilder) {
     });
 }
 
-pub fn blabla_sp_to_ma_dec(builder: &mut MIStdSVHBuilder) {
+fn blabla_sp_to_ma_dec(builder: &mut MIStdSVHBuilder) {
     let mut loc = anon_local_labels(builder);
     loc.switch(2);
     loc.l("loop0");
@@ -1616,7 +1616,7 @@ pub fn blabla_sp_to_ma_dec(builder: &mut MIStdSVHBuilder) {
     loc.l("end");
 }
 
-pub fn blabla_sp_inc_to_ma(builder: &mut MIStdSVHBuilder) {
+fn blabla_sp_inc_to_ma(builder: &mut MIStdSVHBuilder) {
     let mut loc = anon_local_labels(builder);
     loc.switch(2);
     loc.l("loop0");
@@ -1650,7 +1650,7 @@ pub fn blabla_sp_inc_to_ma(builder: &mut MIStdSVHBuilder) {
     loc.l("end");
 }
 
-pub fn blabla_load_instr_indirects(builder: &mut MIStdSVHBuilder) {
+fn blabla_load_instr_indirects(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_load_instr_indirects");
     loc.l("start");
     // loc.i(MINF_TBB);
@@ -1726,7 +1726,7 @@ pub fn blabla_load_instr_indirects(builder: &mut MIStdSVHBuilder) {
     loc.l("end");
 }
 
-pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
+fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     let mut loc = LocalLabels::new(builder, "blabla_execute_instr");
     loc.l("start");
     // if MOV [[imm]],[[imm]] then mem_address=[arg0], R1=[[arg1]]
@@ -2223,7 +2223,7 @@ pub fn blabla_execute_instr(builder: &mut MIStdSVHBuilder) {
     loc.l("end");
 }
 
-pub fn blabla_cpu_step(builder: &mut MIStdSVHBuilder) {
+fn blabla_cpu_step(builder: &mut MIStdSVHBuilder) {
     blabla_pc_to_ma(builder);
     blabla_load_opcode(builder);
     blabla_load_instr_args(builder);
@@ -2242,7 +2242,7 @@ pub fn blabla_cpu_step(builder: &mut MIStdSVHBuilder) {
     blabla_execute_instr(builder);
 }
 
-pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
+fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     add_blabla_to_pack1(builder, 0);
     add_blabla_back_to_stack_top(builder, 0);
     add_blabla_back_to_stack_top_p2(builder, 0);
@@ -2310,7 +2310,7 @@ pub fn blabla_cpu(builder: &mut MIStdSVHBuilder) {
     );
 }
 
-pub fn blabla_init_data(bits_bits: usize) -> Vec<u32> {
+fn blabla_init_data(bits_bits: usize) -> Vec<u32> {
     assert!(bits_bits >= 2, "Too small bits bits");
     let bit_pos = (bits_bits << 1) - 1;
     let mut out = vec![0u32; (bit_pos + 1 + 31) >> 5];
@@ -2325,7 +2325,7 @@ mod tests {
     use std::fmt::Debug;
 
     #[derive(Copy, Clone, Debug)]
-    pub struct DataEq<'a>(pub &'a [u32]);
+    struct DataEq<'a>(&'a [u32]);
 
     impl<'a> PartialEq for DataEq<'a> {
         fn eq(&self, other: &Self) -> bool {
@@ -2340,7 +2340,7 @@ mod tests {
         }
     }
 
-    pub fn gen_machine(f: impl Fn(&mut MIStdSVHBuilder), opt: bool) -> MinInfMachine<usize> {
+    fn gen_machine(f: impl Fn(&mut MIStdSVHBuilder), opt: bool) -> MinInfMachine<usize> {
         let mut b = mi_std_sv_hbuilder_new(None, None, 1);
         f(&mut b);
         // let code = b.to_code().0;
@@ -2362,7 +2362,7 @@ mod tests {
         MinInfMachine::new_with_table(table).unwrap()
     }
 
-    pub fn gen_machine_with_labels(
+    fn gen_machine_with_labels(
         f: impl Fn(&mut MIStdSVHBuilder),
         opt: bool,
     ) -> (MinInfMachine<usize>, Vec<(String, usize)>) {
@@ -2385,7 +2385,7 @@ mod tests {
         (MinInfMachine::new_with_table(table).unwrap(), labels)
     }
 
-    pub fn vec32_from_u128(v: u128, bits: usize) -> Vec<u32> {
+    fn vec32_from_u128(v: u128, bits: usize) -> Vec<u32> {
         let mask = (1u128 << 32) - 1;
         (0..(bits + 31) >> 5)
             .map(|i| u32::try_from((v >> (i << 5)) & mask).unwrap())
@@ -2395,7 +2395,7 @@ mod tests {
     macro_rules! bitmask_xx {
         ($name:ident, $t:ty) => {
             #[inline]
-            pub fn $name<T>(sh: T) -> $t
+            fn $name<T>(sh: T) -> $t
             where
                 u8: TryFrom<T>,
                 T: TryFrom<u32> + PartialOrd + Ord,
@@ -2962,7 +2962,7 @@ mod tests {
         }
     }
 
-    pub fn vecu32_bit_shift(input: Vec<u32>, shift: usize) -> Vec<u32> {
+    fn vecu32_bit_shift(input: Vec<u32>, shift: usize) -> Vec<u32> {
         let input_len = input.len();
         let new_len = input_len + ((shift + 31) >> 5);
         let mut out = vec![0; new_len];
@@ -2981,13 +2981,13 @@ mod tests {
         out
     }
 
-    pub fn u128_from_vec32(v: &[u32]) -> u128 {
+    fn u128_from_vec32(v: &[u32]) -> u128 {
         v.into_iter()
             .enumerate()
             .fold(0u128, |a, (i, x)| a | ((*x as u128) << (32 * i)))
     }
 
-    pub fn machine_read_mem_cell(machine: &MinInfMachine<usize>, wlenb: usize, addr: u128) -> u128 {
+    fn machine_read_mem_cell(machine: &MinInfMachine<usize>, wlenb: usize, addr: u128) -> u128 {
         assert!(wlenb <= 7);
         let wlen = 1 << wlenb;
         let mut maddr = vecu32_bit_shift(vec32_from_u128(addr, 128), wlenb);
@@ -3026,7 +3026,7 @@ mod tests {
         }
     }
 
-    pub fn machine_write_mem_cell(
+    fn machine_write_mem_cell(
         machine: &mut MinInfMachine<usize>,
         wlenb: usize,
         addr: u128,
@@ -3334,7 +3334,7 @@ mod tests {
         }
     }
 
-    pub fn pack_data_1(
+    fn pack_data_1(
         bits: usize,
         shift: usize,
         field_num: usize,
