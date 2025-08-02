@@ -5,8 +5,8 @@ use std::fs;
 use std::rc::Rc;
 
 use nom::{
-    IResult, branch::*, bytes::complete as bc, character::complete as cc, combinator::*, error::*,
-    multi::*, sequence::*,
+    self, IResult, branch::*, bytes::complete as bc, character::complete as cc, combinator::*,
+    error::*, multi::*, sequence::*,
 };
 use nom_span::Spanned;
 
@@ -183,6 +183,7 @@ enum Directive {
     CondIf(Argument),
     CondElse,
     CondEndif,
+    Include(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -198,6 +199,20 @@ type Span<'a> = Spanned<&'a str>;
 // parser code
 type VIResult<'a> = IResult<Span<'a>, Span<'a>, VerboseError<Span<'a>>>;
 type VOIResult<'a, T> = IResult<Span<'a>, T, VerboseError<Span<'a>>>;
+
+#[derive(thiserror::Error, Debug)]
+enum SourceError<'a> {
+    #[error("NOM: {0:?}")]
+    Nom(VerboseError<Span<'a>>),
+    #[error("IO: {0}")]
+    IO(String, std::io::Error),
+    #[error("Include: {0}: {1}")]
+    Include(String, String),
+    #[error("Include depth too big")]
+    IncludeDepthTooBig,
+}
+
+type FinalVOIResult<'a, T> = IResult<Span<'a>, T, SourceError<'a>>;
 
 fn identifier(input: Span) -> VIResult {
     context(
@@ -545,6 +560,13 @@ fn parse_directive(input: Span) -> VOIResult<Directive> {
             map(preceded(cc::space0, bc::tag(".endif")), |_| {
                 Directive::CondEndif
             }),
+            map(
+                tuple((
+                    preceded(cc::space0, bc::tag(".include")),
+                    preceded(cc::space0, escaped_string),
+                )),
+                |(_, a)| Directive::Include(a),
+            ),
         )),
     )(input)
 }
@@ -584,11 +606,17 @@ fn parse_statement(input: Span) -> VOIResult<(Option<LabelDef>, Statement)> {
     )(input)
 }
 
+const INCLUDE_DEPTH: usize = 5;
+
 fn parse_source_code<'a>(
+    include_depth: usize,
     file_name: Rc<String>,
     input: &'a str,
-) -> VOIResult<'a, Vec<(Rc<String>, usize, Statement)>> {
-    all_consuming(terminated(
+) -> FinalVOIResult<'a, Vec<(Rc<String>, usize, Statement)>> {
+    if include_depth == 0 {
+        nom::Err::Error(SourceError::IncludeDepthTooBig);
+    }
+    let (s, out) = all_consuming(terminated(
         many0(preceded(
             empty_or_comment,
             pair(|input: Span<'a>| Ok((input, input.line())), parse_statement),
@@ -605,6 +633,61 @@ fn parse_source_code<'a>(
         }
         (s, out)
     })
+    .map_err(|e| e.map(|e| SourceError::Nom(e)))?;
+    let mut new_out = vec![];
+    for (file, l, stmt) in out {
+        match stmt {
+            Statement::Directive(Directive::Include(include_path)) => {
+                let new_input = fs::read_to_string(&include_path)
+                    .map_err(|e| nom::Err::Error(SourceError::IO(include_path.clone(), e)))?;
+                let sout =
+                    parse_source_code(include_depth - 1, Rc::new(include_path.clone()), &new_input);
+                match sout {
+                    Ok((_, new_stmts)) => {
+                        new_out.extend(new_stmts);
+                    }
+                    Err(e) => {
+                        match e {
+                            nom::Err::Error(e) | nom::Err::Failure(e) => match e {
+                                SourceError::Nom(e) => {
+                                    let e = VerboseError {
+                                        errors: e
+                                            .errors
+                                            .into_iter()
+                                            .map(|(i, k)| (*i.data(), k))
+                                            .collect(),
+                                    };
+                                    return Err(nom::Err::Error(SourceError::Include(
+                                        include_path.clone(),
+                                        convert_error(new_input.as_str(), e),
+                                    )));
+                                }
+                                SourceError::IO(f, e) => {
+                                    return Err(nom::Err::Error(SourceError::IO(f, e)));
+                                }
+                                SourceError::Include(f, e) => {
+                                    return Err(nom::Err::Error(SourceError::Include(f, e)));
+                                }
+                                SourceError::IncludeDepthTooBig => {
+                                    return Err(nom::Err::Error(SourceError::IncludeDepthTooBig));
+                                }
+                            },
+                            e => {
+                                return Err(nom::Err::Error(SourceError::Include(
+                                    include_path.clone(),
+                                    e.to_string(),
+                                )));
+                            }
+                        };
+                    }
+                }
+            }
+            _ => {
+                new_out.push((file.clone(), l, stmt.clone()));
+            }
+        }
+    }
+    Ok((s, new_out))
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -1469,6 +1552,9 @@ fn pass_assemble(
                         return Err(AssembleError::NoCondBefore.to_pos(file.clone(), line_no));
                     }
                 }
+                Directive::Include(_) => {
+                    panic!("Unexpected!");
+                }
             },
             Statement::Instr(instr) => {
                 if do_stmt {
@@ -2228,6 +2314,10 @@ mod tests {
             Directive::CondEndif,
             parse_directive_wrapper(".endif").unwrap().1,
         );
+        assert_eq!(
+            Directive::Include("blabla.asm".to_string()),
+            parse_directive_wrapper(".include 'blabla.asm'").unwrap().1,
+        );
     }
 
     fn parse_statement_wrapper(input: &str) -> VOIResult<(Option<LabelDef>, Statement)> {
@@ -2357,6 +2447,25 @@ mod tests {
         );
     }
 
+    struct FileWrite(String);
+
+    impl FileWrite {
+        fn new(path: &str, content: &str) -> Self {
+            fs::write(path, content).unwrap();
+            FileWrite(path.to_string())
+        }
+    }
+
+    impl FileWrite {
+        fn use_it(&self) {}
+    }
+
+    impl Drop for FileWrite {
+        fn drop(&mut self) {
+            fs::remove_file(&self.0).unwrap();
+        }
+    }
+
     #[test]
     fn test_parse_source_code() {
         let filename = Rc::new("main".to_string());
@@ -2416,7 +2525,8 @@ mod tests {
                 ),
             ],
             parse_source_code(
-                filename,
+                INCLUDE_DEPTH,
+                filename.clone(),
                 r##".bits 8
 start:
 # xxxx
@@ -2432,6 +2542,32 @@ hehe:       .dword 331
             .unwrap()
             .1
         );
+        {
+            let fw = FileWrite::new(
+                "blablaxxx2144.inc",
+                r##".byte 1
+.byte 2
+"##,
+            );
+            assert_eq!(
+                Err(concat!(
+                    "Parsing Error: IO(\"blabla213311.inc\", ",
+                    "Os { code: 2, kind: NotFound, message: ",
+                    "\"No such file or directory\" })"
+                )
+                .to_string()),
+                parse_source_code(
+                    INCLUDE_DEPTH,
+                    filename,
+                    r##".bits 16
+                .include 'blabla213311.inc'
+                .byte 61
+"##
+                )
+                .map_err(|e| e.to_string())
+            );
+            fw.use_it();
+        }
     }
 
     fn to_string_helper<T: ToString, It: IntoIterator<Item = T>>(v: It) -> Vec<String> {
@@ -2730,7 +2866,7 @@ hehe:       .dword 331
     }
 
     fn assemble_helper(input: &str) -> Result<Vec<u8>, String> {
-        let statements = parse_source_code(Rc::new("main".to_string()), input)
+        let statements = parse_source_code(INCLUDE_DEPTH, Rc::new("main".to_string()), input)
             .unwrap()
             .1;
         assemble(&statements).map_err(|e| e.to_string())
@@ -3675,6 +3811,82 @@ start = 833 * a - / 23
 "##
             )
         );
+        //
+        // includes
+        {
+            let fw = FileWrite::new(
+                "blabla2144.inc",
+                r##".byte 1
+.byte 2
+"##,
+            );
+            assert_eq!(
+                Ok(vec![1, 2, 61]),
+                assemble_helper(
+                    r##".bits 16
+                .include 'blabla2144.inc'
+                .byte 61
+"##
+                )
+            );
+            fw.use_it();
+        }
+        {
+            let fw = FileWrite::new(
+                "blabla2144.inc",
+                r##".byte 1
+.byte 2
+.include 'lolallol22.inc'
+"##,
+            );
+            let fw1 = FileWrite::new(
+                "lolallol22.inc",
+                r##".byte 45
+.byte 33
+"##,
+            );
+            assert_eq!(
+                Ok(vec![1, 2, 45, 33, 61]),
+                assemble_helper(
+                    r##".bits 16
+                .include 'blabla2144.inc'
+                .byte 61
+"##
+                )
+            );
+            fw.use_it();
+            fw1.use_it();
+        }
+        {
+            let fw = FileWrite::new(
+                "blabla2144.inc",
+                r##".byte 1
+.byte 2
+.include 'lolallol22.inc'
+"##,
+            );
+            let fw1 = FileWrite::new(
+                "lolallol22.inc",
+                r##".byte 45
+.byte 33
+.align aa+bb
+"##,
+            );
+            assert_eq!(
+                Err(
+                    "lolallol22.inc:3: Unresolved in expression aa+bb: [\"aa\", \"bb\"]"
+                        .to_string()
+                ),
+                assemble_helper(
+                    r##".bits 16
+                .include 'blabla2144.inc'
+                .byte 61
+"##
+                )
+            );
+            fw.use_it();
+            fw1.use_it();
+        }
     }
 }
 
@@ -3686,19 +3898,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let input_path = &arg_tbl[0];
         let output_path = &arg_tbl[1];
         let input = fs::read_to_string(input_path)?;
-        match parse_source_code(Rc::new(input_path.clone()), &input) {
+        match parse_source_code(INCLUDE_DEPTH, Rc::new(input_path.clone()), &input) {
             Ok((_, stmts)) => {
                 fs::write(output_path, assemble(&stmts)?)?;
             }
             Err(e) => {
                 match e {
-                    nom::Err::Error(e) | nom::Err::Failure(e) => {
-                        let e = VerboseError {
-                            errors: e.errors.into_iter().map(|(i, k)| (*i.data(), k)).collect(),
-                        };
-                        eprintln!("{}", convert_error(input.as_str(), e));
-                        return Err("Failure while parsing".into());
-                    }
+                    nom::Err::Error(e) | nom::Err::Failure(e) => match e {
+                        SourceError::Nom(e) => {
+                            let e = VerboseError {
+                                errors: e.errors.into_iter().map(|(i, k)| (*i.data(), k)).collect(),
+                            };
+                            eprintln!("{}", convert_error(input.as_str(), e));
+                            return Err("Failure while parsing".into());
+                        }
+                        SourceError::IO(f, e) => {
+                            eprintln!("{}: {}", f, e);
+                            return Err("Failure while parsing".into());
+                        }
+                        SourceError::Include(f, e) => {
+                            eprintln!("{}: {}", f, e);
+                            return Err("Failure while parsing".into());
+                        }
+                        SourceError::IncludeDepthTooBig => {
+                            eprintln!("{}", e);
+                            return Err("Failure while parsing".into());
+                        }
+                    },
                     e => {
                         eprintln!("{}", e);
                         return Err("Failure while parsing".into());
