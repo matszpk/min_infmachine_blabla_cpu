@@ -33,6 +33,7 @@ use somni_expr::{Context, TypeSet128};
 // .skip OFFSET[, FILL] - skips position by OFFSET with filling by FILL byte value.
 // Offset must be non-negative.
 // .space OFFSET[, FILL] - same as .skip.
+// .string 'string1',.... - put strings in UTF-8.
 // Data directives:
 // directive DATA0,DATA1,...... - put to code data.
 // '.byte', '.int8' - put bytes. Element are bytes.
@@ -177,6 +178,9 @@ enum Directive {
     Data(DataDirective, Vec<Argument>),
     Skip(Argument, Option<Argument>),
     StringData(Vec<String>),
+    CondIf(Argument),
+    CondElse,
+    CondEndif,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -524,6 +528,19 @@ fn parse_directive(input: &str) -> VOIResult<Directive> {
                 )),
                 |(_, a)| Directive::StringData(a),
             ),
+            map(
+                tuple((
+                    preceded(cc::space0, bc::tag(".if")),
+                    preceded(cc::space0, argument),
+                )),
+                |(_, a)| Directive::CondIf(a),
+            ),
+            map(preceded(cc::space0, bc::tag(".else")), |_| {
+                Directive::CondElse
+            }),
+            map(preceded(cc::space0, bc::tag(".endif")), |_| {
+                Directive::CondEndif
+            }),
         )),
     )(input)
 }
@@ -610,6 +627,10 @@ enum AssembleError {
     OperandTooLong(i128),
     #[error("Operand too long: {0}")]
     OperandTooLong2(String),
+    #[error("Unclosed conditional")]
+    UnclosedCond,
+    #[error("No conditional before")]
+    NoCondBefore,
 }
 
 fn extract_vars_from_expr(expr: &str) -> Vec<String> {
@@ -937,6 +958,48 @@ fn try_eval_expr_wrapper(
     })
 }
 
+// return value or unresolved variables
+fn try_eval_boolexpr(
+    var_map: &HashMap<String, (i128, bool)>,
+    expr_ctx: &mut Context<TypeSet128>,
+    expr: &str,
+) -> Result<bool, ExprError> {
+    let vars = extract_vars_from_expr(expr);
+    let mut unresolved = vec![];
+    for var in &vars {
+        if !var_map.contains_key(var.as_str()) {
+            // println!("  ExUnr: {:?}", var);
+            unresolved.push(var.clone());
+        }
+    }
+    if !unresolved.is_empty() {
+        let mut resolved = vec![];
+        for var in &vars {
+            if let Some(val) = var_map.get(var.as_str()) {
+                resolved.push((var.clone(), val.0));
+            }
+        }
+        return Err(ExprError::UnresolvedResolved(unresolved, resolved));
+    }
+    expr_ctx
+        .evaluate::<bool>(expr)
+        .map_err(|e| ExprError::BadExpression(expr.to_string(), e.into_inner().to_string()))
+}
+
+// return value or unresolved variables
+fn try_eval_boolexpr_wrapper(
+    var_map: &HashMap<String, (i128, bool)>,
+    expr_ctx: &mut Context<TypeSet128>,
+    expr: &str,
+) -> Result<bool, AssembleError> {
+    try_eval_boolexpr(var_map, expr_ctx, expr).map_err(|e| match e {
+        ExprError::UnresolvedResolved(unres, _) => {
+            AssembleError::UnresolvedInExpression(expr.to_string(), unres)
+        }
+        ExprError::BadExpression(e1, e2) => AssembleError::BadExpression(e1, e2),
+    })
+}
+
 fn add_unresolved(
     unresolved_map: &mut HashMap<usize, (ExprDest, HashMap<String, i128>)>,
     resolve_var_map: &mut HashMap<String, Vec<usize>>,
@@ -1003,6 +1066,10 @@ fn reserve_operand(
                 1
             }
         } else {
+            // skip all older hints
+            while *hint_count < hints.len() && hints[*hint_count].0 < stmt_no {
+                *hint_count += 1;
+            }
             1
         }
     } else {
@@ -1037,319 +1104,61 @@ fn pass_assemble(
     let mut hint_count = 0;
     let mut max_nibble_count = 0;
     let mut bits_defined = false;
+    // conditional stack (for if else endif)
+    let mut cond_stack: Vec<bool> = vec![];
     // first pass
     for (si, stmt) in statements.into_iter().enumerate() {
+        let do_stmt = cond_stack.last().copied().unwrap_or(true);
         expr_ctx.add_variable::<i128>("__pc__", pc);
         var_map.insert("__pc__".to_string(), (pc, true));
         match stmt {
             Statement::LabelDef(LabelDef(label)) => {
-                if var_map.insert(label.clone(), (pc, true)).is_none() {
-                    expr_ctx.add_variable(label, pc);
-                    resolve_expr(
-                        bits,
-                        RESOLVE_DEPTH,
-                        label,
-                        pc,
-                        &mut code,
-                        statements,
-                        &hints,
-                        &mut new_hints,
-                        &mut var_map,
-                        &mut unresolved_map,
-                        &mut resolve_var_map,
-                    )?;
-                } else {
-                    return Err(AssembleError::DefinedLabel(label.to_string()));
+                if do_stmt {
+                    if var_map.insert(label.clone(), (pc, true)).is_none() {
+                        expr_ctx.add_variable(label, pc);
+                        resolve_expr(
+                            bits,
+                            RESOLVE_DEPTH,
+                            label,
+                            pc,
+                            &mut code,
+                            statements,
+                            &hints,
+                            &mut new_hints,
+                            &mut var_map,
+                            &mut unresolved_map,
+                            &mut resolve_var_map,
+                        )?;
+                    } else {
+                        return Err(AssembleError::DefinedLabel(label.to_string()));
+                    }
                 }
             }
             Statement::VariableDef(VariableDef(name, expr)) => {
-                match try_eval_expr(&var_map, &mut expr_ctx, expr) {
-                    Ok(value) => {
-                        if let Some((_, label)) = var_map.get(name) {
-                            if *label {
-                                return Err(AssembleError::DefinedLabel(name.to_string()));
-                            }
-                        }
-                        let old = var_map.insert(name.to_string(), (value, false));
-                        expr_ctx.add_variable(name, value);
-                        if old.is_none() {
-                            resolve_expr(
-                                bits,
-                                RESOLVE_DEPTH,
-                                name,
-                                value,
-                                &mut code,
-                                statements,
-                                &hints,
-                                &mut new_hints,
-                                &mut var_map,
-                                &mut unresolved_map,
-                                &mut resolve_var_map,
-                            )?;
-                        }
-                    }
-                    Err(ExprError::UnresolvedResolved(unresolved, resolved)) => {
-                        add_unresolved(
-                            &mut unresolved_map,
-                            &mut resolve_var_map,
-                            &mut unres_id,
-                            si,
-                            unresolved,
-                            resolved,
-                            0,
-                            pc,
-                            pc,
-                        );
-                    }
-                    Err(ExprError::BadExpression(e1, e2)) => {
-                        return Err(AssembleError::BadExpression(e1, e2));
-                    }
-                }
-            }
-            Statement::Directive(dir) => match dir {
-                Directive::Bits(expr) => {
-                    if bits_defined {
-                        return Err(AssembleError::BitsAlreadyDefined);
-                    }
-                    let value = try_eval_expr_wrapper(&var_map, &mut expr_ctx, &expr.0)?;
-                    if value.count_ones() != 1
-                        || value < 4
-                        || value > i128::try_from(usize::MAX).unwrap_or(i128::MAX)
-                    {
-                        return Err(AssembleError::BadBits(value));
-                    }
-                    bits = usize::try_from(value).unwrap();
-                    max_nibble_count = u8::try_from(std::cmp::min(bits / 3, 128 / 3)).unwrap();
-                    bits_defined = true;
-                }
-                Directive::Align(align, fill) => {
-                    if (pc & 1) != 0 {
-                        pc += 1; // align to byte
-                    }
-                    let align = try_eval_expr_wrapper(&var_map, &mut expr_ctx, &align.0)?;
-                    let fill = fill
-                        .as_ref()
-                        .map(|x| try_eval_expr_wrapper(&var_map, &mut expr_ctx, &x.0))
-                        .unwrap_or(Ok(0))?;
-                    if align < 0 || align > i128::try_from(usize::MAX).unwrap_or(i128::MAX) {
-                        return Err(AssembleError::BadAlign(align));
-                    }
-                    let fill = u8::try_from(fill & 0xff).unwrap();
-                    let pc2 = pc >> 1;
-                    let pc2_offset = pc2 % align;
-                    if pc2_offset != 0 {
-                        let len128 = align - pc2_offset;
-                        let len = usize::try_from(len128).unwrap();
-                        code.extend(vec![fill; len]);
-                        pc += len128 << 1;
-                    }
-                }
-                Directive::Skip(offset, fill) => {
-                    if (pc & 1) != 0 {
-                        pc += 1; // align to byte
-                    }
-                    let offset = try_eval_expr_wrapper(&var_map, &mut expr_ctx, &offset.0)?;
-                    let fill = fill
-                        .as_ref()
-                        .map(|x| try_eval_expr_wrapper(&var_map, &mut expr_ctx, &x.0))
-                        .unwrap_or(Ok(0))?;
-                    if offset < 0 || offset > i128::try_from(usize::MAX).unwrap_or(i128::MAX) {
-                        return Err(AssembleError::BadOffset(offset));
-                    }
-                    let fill = u8::try_from(fill & 0xff).unwrap();
-                    let offset_usize = usize::try_from(offset).unwrap();
-                    code.extend(vec![fill; offset_usize]);
-                    pc += offset << 1;
-                }
-                Directive::Data(dtype, data) => {
-                    if (pc & 1) != 0 {
-                        pc += 1; // align to byte
-                    }
-                    let entry_len = match dtype {
-                        DataDirective::DataByte => 1,
-                        DataDirective::DataWord => 2,
-                        DataDirective::DataDword => 4,
-                        DataDirective::DataQword => 8,
-                        DataDirective::DataOword => 16,
-                        DataDirective::DataMword => {
-                            if bits < 8 {
-                                return Err(AssembleError::BitsTooSmall(bits));
-                            }
-                            bits >> 3
-                        }
-                    };
-                    for (i, expr) in data.into_iter().enumerate() {
-                        expr_ctx.add_variable::<i128>("__pc__", pc);
-                        var_map.insert("__pc__".to_string(), (pc, true));
-                        let expr = &expr.0;
-                        match try_eval_expr(&var_map, &mut expr_ctx, expr) {
-                            Ok(value) => {
-                                let mask = if entry_len < 16 {
-                                    (1u128 << (entry_len * 8)) - 1
-                                } else {
-                                    u128::MAX
-                                };
-                                let uvalue = (value as u128) & mask;
-                                match entry_len {
-                                    1 => {
-                                        code.push(u8::try_from(uvalue).unwrap());
-                                    }
-                                    2 => {
-                                        code.extend(u16::try_from(uvalue).unwrap().to_le_bytes());
-                                    }
-                                    4 => {
-                                        code.extend(u32::try_from(uvalue).unwrap().to_le_bytes());
-                                    }
-                                    8 => {
-                                        code.extend(u64::try_from(uvalue).unwrap().to_le_bytes());
-                                    }
-                                    16 => {
-                                        code.extend(uvalue.to_le_bytes());
-                                    }
-                                    _ => {
-                                        code.extend(uvalue.to_le_bytes());
-                                        let fill = if value < 0 { 0xff } else { 0 };
-                                        code.extend(std::iter::repeat(fill).take(entry_len - 16));
-                                    }
+                if do_stmt {
+                    match try_eval_expr(&var_map, &mut expr_ctx, expr) {
+                        Ok(value) => {
+                            if let Some((_, label)) = var_map.get(name) {
+                                if *label {
+                                    return Err(AssembleError::DefinedLabel(name.to_string()));
                                 }
                             }
-                            Err(ExprError::UnresolvedResolved(unresolved, resolved)) => {
-                                add_unresolved(
+                            let old = var_map.insert(name.to_string(), (value, false));
+                            expr_ctx.add_variable(name, value);
+                            if old.is_none() {
+                                resolve_expr(
+                                    bits,
+                                    RESOLVE_DEPTH,
+                                    name,
+                                    value,
+                                    &mut code,
+                                    statements,
+                                    &hints,
+                                    &mut new_hints,
+                                    &mut var_map,
                                     &mut unresolved_map,
                                     &mut resolve_var_map,
-                                    &mut unres_id,
-                                    si,
-                                    unresolved,
-                                    resolved,
-                                    i,
-                                    pc,
-                                    pc,
-                                );
-                                code.extend(std::iter::repeat(0).take(entry_len));
-                            }
-                            Err(ExprError::BadExpression(e1, e2)) => {
-                                return Err(AssembleError::BadExpression(e1, e2));
-                            }
-                        }
-                        pc += i128::try_from(entry_len).unwrap() << 1;
-                    }
-                }
-                Directive::StringData(data) => {
-                    if (pc & 1) != 0 {
-                        pc += 1; // align to byte
-                    }
-                    for single_string in data.into_iter() {
-                        code.extend(single_string.as_bytes());
-                    }
-                }
-            },
-            Statement::Instr(instr) => {
-                let instr_pc = pc;
-                let (opcode, opcode_len, op1, op2, rel) = match instr {
-                    Instruction::MovIndInstr { a, b } => (0, 1, Some(&a.0), Some(&b.0), false),
-                    Instruction::Abs2Instr { mnem, a, b } => {
-                        let opcode = match mnem {
-                            Abs2Mnemonic::InstrXor => 1,
-                            Abs2Mnemonic::InstrAdc => 2,
-                            Abs2Mnemonic::InstrSbc => 3,
-                            Abs2Mnemonic::InstrAnd => 4,
-                            Abs2Mnemonic::InstrOr => 5,
-                            Abs2Mnemonic::InstrMov => 6,
-                        };
-                        (opcode, 1, Some(&a.0), Some(&b.0), false)
-                    }
-                    Instruction::AbsInstr { mnem, a } => {
-                        let (opcode, opcode_len) = match mnem {
-                            AbsMnemonic::InstrPush => (8, 1),
-                            AbsMnemonic::InstrJmp => (9, 1),
-                            AbsMnemonic::InstrPop => (10, 1),
-                            AbsMnemonic::InstrRor => (16, 2),
-                            AbsMnemonic::InstrLdsp => (17, 2),
-                            AbsMnemonic::InstrWlen => (18, 2),
-                        };
-                        (opcode, opcode_len, Some(&a.0), None, false)
-                    }
-                    Instruction::ImmInstr { mnem, a } => {
-                        let (opcode, opcode_len) = match mnem {
-                            ImmMnemonic::InstrPush => (11, 1),
-                            ImmMnemonic::InstrCall => (14, 1),
-                        };
-                        (opcode, opcode_len, Some(&a.0), None, false)
-                    }
-                    Instruction::RelInstr { mnem, a } => {
-                        let (opcode, opcode_len) = match mnem {
-                            RelMnemonic::InstrBcc => (12, 1),
-                            RelMnemonic::InstrBne => (13, 1),
-                        };
-                        (opcode, opcode_len, Some(&a.0), None, true)
-                    }
-                    Instruction::ImplInstr { mnem } => {
-                        let (opcode, opcode_len) = match mnem {
-                            ImplMnemonic::InstrRet => (19, 2),
-                            ImplMnemonic::InstrClc => (20, 2),
-                            ImplMnemonic::InstrSec => (21, 2),
-                            ImplMnemonic::InstrStop => (22, 2),
-                            ImplMnemonic::InstrStop2 => (23, 2),
-                        };
-                        (opcode, opcode_len, None, None, true)
-                    }
-                    Instruction::MovImmInstr { a, b } => {
-                        (7, 1, Some(&b.0), Some(&a.0), false) // operands in reverse order
-                    }
-                };
-                if opcode_len == 2 {
-                    push_nibble(&mut code, &mut pc, 15);
-                }
-                push_nibble(&mut code, &mut pc, opcode & 15);
-                // push operands
-                // pc points to operand (argument), instr_pc to instruction
-                if let Some(op1) = op1 {
-                    match try_eval_expr(&var_map, &mut expr_ctx, op1) {
-                        Ok(value) => {
-                            let (value, nibble_count) = if rel {
-                                // if relative address
-                                let mut nibble_count = 1;
-                                let rel_value = value - (pc + i128::from(nibble_count));
-                                let mut pc_value = if rel_value >= 0 {
-                                    (rel_value << 1) as u128
-                                } else {
-                                    (((-rel_value - 1) << 1) | 1) as u128
-                                };
-                                loop {
-                                    // find smallest nibble count for operand
-                                    let req_bits = 128 - pc_value.leading_zeros();
-                                    let new_nibble_count =
-                                        std::cmp::max(u8::try_from((req_bits + 2) / 3).unwrap(), 1);
-                                    if new_nibble_count <= nibble_count {
-                                        // if found
-                                        break;
-                                    }
-                                    nibble_count = new_nibble_count;
-                                    let rel_value = value - (pc + i128::from(nibble_count));
-                                    pc_value = if rel_value >= 0 {
-                                        (rel_value << 1) as u128
-                                    } else {
-                                        (((-rel_value - 1) << 1) | 1) as u128
-                                    };
-                                }
-                                (pc_value as u128, nibble_count)
-                            } else {
-                                let value = value as u128;
-                                let req_bits = 128 - value.leading_zeros();
-                                let nibble_count =
-                                    std::cmp::max(u8::try_from((req_bits + 2) / 3).unwrap(), 1);
-                                (value, nibble_count)
-                            };
-                            if nibble_count > max_nibble_count {
-                                return Err(AssembleError::OperandTooLong(value as i128));
-                            }
-                            for i in 0..nibble_count {
-                                let nibble_val = u8::try_from(
-                                    ((value >> 3 * i) & 7)
-                                        | if i + 1 == nibble_count { 8 } else { 0 },
-                                )
-                                .unwrap();
-                                push_nibble(&mut code, &mut pc, nibble_val);
+                                )?;
                             }
                         }
                         Err(ExprError::UnresolvedResolved(unresolved, resolved)) => {
@@ -1361,58 +1170,9 @@ fn pass_assemble(
                                 unresolved,
                                 resolved,
                                 0,
-                                instr_pc,
+                                pc,
                                 pc,
                             );
-                            // reserve nibbles for operand
-                            let res_nibbles =
-                                reserve_operand(&mut code, &hints, &mut pc, &mut hint_count, si, 0);
-                            if res_nibbles > max_nibble_count {
-                                return Err(AssembleError::OperandTooLong2(op1.clone()));
-                            }
-                        }
-                        Err(ExprError::BadExpression(e1, e2)) => {
-                            return Err(AssembleError::BadExpression(e1, e2));
-                        }
-                    }
-                }
-                if let Some(op2) = op2 {
-                    match try_eval_expr(&var_map, &mut expr_ctx, op2) {
-                        Ok(value) => {
-                            let value = value as u128;
-                            let req_bits = 128 - value.leading_zeros();
-                            let nibble_count =
-                                std::cmp::max(u8::try_from((req_bits + 2) / 3).unwrap(), 1);
-                            if nibble_count > max_nibble_count {
-                                return Err(AssembleError::OperandTooLong(value as i128));
-                            }
-                            for i in 0..nibble_count {
-                                let nibble_val = u8::try_from(
-                                    ((value >> 3 * i) & 7)
-                                        | if i + 1 == nibble_count { 8 } else { 0 },
-                                )
-                                .unwrap();
-                                push_nibble(&mut code, &mut pc, nibble_val);
-                            }
-                        }
-                        Err(ExprError::UnresolvedResolved(unresolved, resolved)) => {
-                            add_unresolved(
-                                &mut unresolved_map,
-                                &mut resolve_var_map,
-                                &mut unres_id,
-                                si,
-                                unresolved,
-                                resolved,
-                                1,
-                                instr_pc,
-                                pc,
-                            );
-                            // reserve nibbles for operand
-                            let res_nibbles =
-                                reserve_operand(&mut code, &hints, &mut pc, &mut hint_count, si, 1);
-                            if res_nibbles > max_nibble_count {
-                                return Err(AssembleError::OperandTooLong2(op2.clone()));
-                            }
                         }
                         Err(ExprError::BadExpression(e1, e2)) => {
                             return Err(AssembleError::BadExpression(e1, e2));
@@ -1420,7 +1180,381 @@ fn pass_assemble(
                     }
                 }
             }
+            Statement::Directive(dir) => match dir {
+                Directive::Bits(expr) => {
+                    if do_stmt {
+                        if bits_defined {
+                            return Err(AssembleError::BitsAlreadyDefined);
+                        }
+                        let value = try_eval_expr_wrapper(&var_map, &mut expr_ctx, &expr.0)?;
+                        if value.count_ones() != 1
+                            || value < 4
+                            || value > i128::try_from(usize::MAX).unwrap_or(i128::MAX)
+                        {
+                            return Err(AssembleError::BadBits(value));
+                        }
+                        bits = usize::try_from(value).unwrap();
+                        max_nibble_count = u8::try_from(std::cmp::min(bits / 3, 128 / 3)).unwrap();
+                        bits_defined = true;
+                    }
+                }
+                Directive::Align(align, fill) => {
+                    if do_stmt {
+                        if (pc & 1) != 0 {
+                            pc += 1; // align to byte
+                        }
+                        let align = try_eval_expr_wrapper(&var_map, &mut expr_ctx, &align.0)?;
+                        let fill = fill
+                            .as_ref()
+                            .map(|x| try_eval_expr_wrapper(&var_map, &mut expr_ctx, &x.0))
+                            .unwrap_or(Ok(0))?;
+                        if align < 0 || align > i128::try_from(usize::MAX).unwrap_or(i128::MAX) {
+                            return Err(AssembleError::BadAlign(align));
+                        }
+                        let fill = u8::try_from(fill & 0xff).unwrap();
+                        let pc2 = pc >> 1;
+                        let pc2_offset = pc2 % align;
+                        if pc2_offset != 0 {
+                            let len128 = align - pc2_offset;
+                            let len = usize::try_from(len128).unwrap();
+                            code.extend(vec![fill; len]);
+                            pc += len128 << 1;
+                        }
+                    }
+                }
+                Directive::Skip(offset, fill) => {
+                    if do_stmt {
+                        if (pc & 1) != 0 {
+                            pc += 1; // align to byte
+                        }
+                        let offset = try_eval_expr_wrapper(&var_map, &mut expr_ctx, &offset.0)?;
+                        let fill = fill
+                            .as_ref()
+                            .map(|x| try_eval_expr_wrapper(&var_map, &mut expr_ctx, &x.0))
+                            .unwrap_or(Ok(0))?;
+                        if offset < 0 || offset > i128::try_from(usize::MAX).unwrap_or(i128::MAX) {
+                            return Err(AssembleError::BadOffset(offset));
+                        }
+                        let fill = u8::try_from(fill & 0xff).unwrap();
+                        let offset_usize = usize::try_from(offset).unwrap();
+                        code.extend(vec![fill; offset_usize]);
+                        pc += offset << 1;
+                    }
+                }
+                Directive::Data(dtype, data) => {
+                    if do_stmt {
+                        if (pc & 1) != 0 {
+                            pc += 1; // align to byte
+                        }
+                        let entry_len = match dtype {
+                            DataDirective::DataByte => 1,
+                            DataDirective::DataWord => 2,
+                            DataDirective::DataDword => 4,
+                            DataDirective::DataQword => 8,
+                            DataDirective::DataOword => 16,
+                            DataDirective::DataMword => {
+                                if bits < 8 {
+                                    return Err(AssembleError::BitsTooSmall(bits));
+                                }
+                                bits >> 3
+                            }
+                        };
+                        for (i, expr) in data.into_iter().enumerate() {
+                            expr_ctx.add_variable::<i128>("__pc__", pc);
+                            var_map.insert("__pc__".to_string(), (pc, true));
+                            let expr = &expr.0;
+                            match try_eval_expr(&var_map, &mut expr_ctx, expr) {
+                                Ok(value) => {
+                                    let mask = if entry_len < 16 {
+                                        (1u128 << (entry_len * 8)) - 1
+                                    } else {
+                                        u128::MAX
+                                    };
+                                    let uvalue = (value as u128) & mask;
+                                    match entry_len {
+                                        1 => {
+                                            code.push(u8::try_from(uvalue).unwrap());
+                                        }
+                                        2 => {
+                                            code.extend(
+                                                u16::try_from(uvalue).unwrap().to_le_bytes(),
+                                            );
+                                        }
+                                        4 => {
+                                            code.extend(
+                                                u32::try_from(uvalue).unwrap().to_le_bytes(),
+                                            );
+                                        }
+                                        8 => {
+                                            code.extend(
+                                                u64::try_from(uvalue).unwrap().to_le_bytes(),
+                                            );
+                                        }
+                                        16 => {
+                                            code.extend(uvalue.to_le_bytes());
+                                        }
+                                        _ => {
+                                            code.extend(uvalue.to_le_bytes());
+                                            let fill = if value < 0 { 0xff } else { 0 };
+                                            code.extend(
+                                                std::iter::repeat(fill).take(entry_len - 16),
+                                            );
+                                        }
+                                    }
+                                }
+                                Err(ExprError::UnresolvedResolved(unresolved, resolved)) => {
+                                    add_unresolved(
+                                        &mut unresolved_map,
+                                        &mut resolve_var_map,
+                                        &mut unres_id,
+                                        si,
+                                        unresolved,
+                                        resolved,
+                                        i,
+                                        pc,
+                                        pc,
+                                    );
+                                    code.extend(std::iter::repeat(0).take(entry_len));
+                                }
+                                Err(ExprError::BadExpression(e1, e2)) => {
+                                    return Err(AssembleError::BadExpression(e1, e2));
+                                }
+                            }
+                            pc += i128::try_from(entry_len).unwrap() << 1;
+                        }
+                    }
+                }
+                Directive::StringData(data) => {
+                    if do_stmt {
+                        if (pc & 1) != 0 {
+                            pc += 1; // align to byte
+                        }
+                        for single_string in data.into_iter() {
+                            code.extend(single_string.as_bytes());
+                        }
+                    }
+                }
+                Directive::CondIf(cond) => {
+                    let value = try_eval_boolexpr_wrapper(&var_map, &mut expr_ctx, &cond.0)?;
+                    cond_stack.push(value & do_stmt);
+                }
+                Directive::CondElse => {
+                    let prev_cond = if cond_stack.len() >= 2 {
+                        cond_stack[cond_stack.len() - 2]
+                    } else {
+                        true
+                    };
+                    if let Some(cond) = cond_stack.last_mut() {
+                        if prev_cond {
+                            *cond = !*cond;
+                        }
+                    } else {
+                        return Err(AssembleError::NoCondBefore);
+                    }
+                }
+                Directive::CondEndif => {
+                    if cond_stack.pop().is_none() {
+                        return Err(AssembleError::NoCondBefore);
+                    }
+                }
+            },
+            Statement::Instr(instr) => {
+                if do_stmt {
+                    let instr_pc = pc;
+                    let (opcode, opcode_len, op1, op2, rel) = match instr {
+                        Instruction::MovIndInstr { a, b } => (0, 1, Some(&a.0), Some(&b.0), false),
+                        Instruction::Abs2Instr { mnem, a, b } => {
+                            let opcode = match mnem {
+                                Abs2Mnemonic::InstrXor => 1,
+                                Abs2Mnemonic::InstrAdc => 2,
+                                Abs2Mnemonic::InstrSbc => 3,
+                                Abs2Mnemonic::InstrAnd => 4,
+                                Abs2Mnemonic::InstrOr => 5,
+                                Abs2Mnemonic::InstrMov => 6,
+                            };
+                            (opcode, 1, Some(&a.0), Some(&b.0), false)
+                        }
+                        Instruction::AbsInstr { mnem, a } => {
+                            let (opcode, opcode_len) = match mnem {
+                                AbsMnemonic::InstrPush => (8, 1),
+                                AbsMnemonic::InstrJmp => (9, 1),
+                                AbsMnemonic::InstrPop => (10, 1),
+                                AbsMnemonic::InstrRor => (16, 2),
+                                AbsMnemonic::InstrLdsp => (17, 2),
+                                AbsMnemonic::InstrWlen => (18, 2),
+                            };
+                            (opcode, opcode_len, Some(&a.0), None, false)
+                        }
+                        Instruction::ImmInstr { mnem, a } => {
+                            let (opcode, opcode_len) = match mnem {
+                                ImmMnemonic::InstrPush => (11, 1),
+                                ImmMnemonic::InstrCall => (14, 1),
+                            };
+                            (opcode, opcode_len, Some(&a.0), None, false)
+                        }
+                        Instruction::RelInstr { mnem, a } => {
+                            let (opcode, opcode_len) = match mnem {
+                                RelMnemonic::InstrBcc => (12, 1),
+                                RelMnemonic::InstrBne => (13, 1),
+                            };
+                            (opcode, opcode_len, Some(&a.0), None, true)
+                        }
+                        Instruction::ImplInstr { mnem } => {
+                            let (opcode, opcode_len) = match mnem {
+                                ImplMnemonic::InstrRet => (19, 2),
+                                ImplMnemonic::InstrClc => (20, 2),
+                                ImplMnemonic::InstrSec => (21, 2),
+                                ImplMnemonic::InstrStop => (22, 2),
+                                ImplMnemonic::InstrStop2 => (23, 2),
+                            };
+                            (opcode, opcode_len, None, None, true)
+                        }
+                        Instruction::MovImmInstr { a, b } => {
+                            (7, 1, Some(&b.0), Some(&a.0), false) // operands in reverse order
+                        }
+                    };
+                    if opcode_len == 2 {
+                        push_nibble(&mut code, &mut pc, 15);
+                    }
+                    push_nibble(&mut code, &mut pc, opcode & 15);
+                    // push operands
+                    // pc points to operand (argument), instr_pc to instruction
+                    if let Some(op1) = op1 {
+                        match try_eval_expr(&var_map, &mut expr_ctx, op1) {
+                            Ok(value) => {
+                                let (value, nibble_count) = if rel {
+                                    // if relative address
+                                    let mut nibble_count = 1;
+                                    let rel_value = value - (pc + i128::from(nibble_count));
+                                    let mut pc_value = if rel_value >= 0 {
+                                        (rel_value << 1) as u128
+                                    } else {
+                                        (((-rel_value - 1) << 1) | 1) as u128
+                                    };
+                                    loop {
+                                        // find smallest nibble count for operand
+                                        let req_bits = 128 - pc_value.leading_zeros();
+                                        let new_nibble_count = std::cmp::max(
+                                            u8::try_from((req_bits + 2) / 3).unwrap(),
+                                            1,
+                                        );
+                                        if new_nibble_count <= nibble_count {
+                                            // if found
+                                            break;
+                                        }
+                                        nibble_count = new_nibble_count;
+                                        let rel_value = value - (pc + i128::from(nibble_count));
+                                        pc_value = if rel_value >= 0 {
+                                            (rel_value << 1) as u128
+                                        } else {
+                                            (((-rel_value - 1) << 1) | 1) as u128
+                                        };
+                                    }
+                                    (pc_value as u128, nibble_count)
+                                } else {
+                                    let value = value as u128;
+                                    let req_bits = 128 - value.leading_zeros();
+                                    let nibble_count =
+                                        std::cmp::max(u8::try_from((req_bits + 2) / 3).unwrap(), 1);
+                                    (value, nibble_count)
+                                };
+                                if nibble_count > max_nibble_count {
+                                    return Err(AssembleError::OperandTooLong(value as i128));
+                                }
+                                for i in 0..nibble_count {
+                                    let nibble_val = u8::try_from(
+                                        ((value >> 3 * i) & 7)
+                                            | if i + 1 == nibble_count { 8 } else { 0 },
+                                    )
+                                    .unwrap();
+                                    push_nibble(&mut code, &mut pc, nibble_val);
+                                }
+                            }
+                            Err(ExprError::UnresolvedResolved(unresolved, resolved)) => {
+                                add_unresolved(
+                                    &mut unresolved_map,
+                                    &mut resolve_var_map,
+                                    &mut unres_id,
+                                    si,
+                                    unresolved,
+                                    resolved,
+                                    0,
+                                    instr_pc,
+                                    pc,
+                                );
+                                // reserve nibbles for operand
+                                let res_nibbles = reserve_operand(
+                                    &mut code,
+                                    &hints,
+                                    &mut pc,
+                                    &mut hint_count,
+                                    si,
+                                    0,
+                                );
+                                if res_nibbles > max_nibble_count {
+                                    return Err(AssembleError::OperandTooLong2(op1.clone()));
+                                }
+                            }
+                            Err(ExprError::BadExpression(e1, e2)) => {
+                                return Err(AssembleError::BadExpression(e1, e2));
+                            }
+                        }
+                    }
+                    if let Some(op2) = op2 {
+                        match try_eval_expr(&var_map, &mut expr_ctx, op2) {
+                            Ok(value) => {
+                                let value = value as u128;
+                                let req_bits = 128 - value.leading_zeros();
+                                let nibble_count =
+                                    std::cmp::max(u8::try_from((req_bits + 2) / 3).unwrap(), 1);
+                                if nibble_count > max_nibble_count {
+                                    return Err(AssembleError::OperandTooLong(value as i128));
+                                }
+                                for i in 0..nibble_count {
+                                    let nibble_val = u8::try_from(
+                                        ((value >> 3 * i) & 7)
+                                            | if i + 1 == nibble_count { 8 } else { 0 },
+                                    )
+                                    .unwrap();
+                                    push_nibble(&mut code, &mut pc, nibble_val);
+                                }
+                            }
+                            Err(ExprError::UnresolvedResolved(unresolved, resolved)) => {
+                                add_unresolved(
+                                    &mut unresolved_map,
+                                    &mut resolve_var_map,
+                                    &mut unres_id,
+                                    si,
+                                    unresolved,
+                                    resolved,
+                                    1,
+                                    instr_pc,
+                                    pc,
+                                );
+                                // reserve nibbles for operand
+                                let res_nibbles = reserve_operand(
+                                    &mut code,
+                                    &hints,
+                                    &mut pc,
+                                    &mut hint_count,
+                                    si,
+                                    1,
+                                );
+                                if res_nibbles > max_nibble_count {
+                                    return Err(AssembleError::OperandTooLong2(op2.clone()));
+                                }
+                            }
+                            Err(ExprError::BadExpression(e1, e2)) => {
+                                return Err(AssembleError::BadExpression(e1, e2));
+                            }
+                        }
+                    }
+                }
+            }
         }
+    }
+    if !cond_stack.is_empty() {
+        return Err(AssembleError::UnclosedCond);
     }
     if !resolve_var_map.is_empty() {
         let mut unres = resolve_var_map.keys().cloned().collect::<Vec<_>>();
@@ -1924,6 +2058,12 @@ mod tests {
                 .unwrap()
                 .1,
         );
+        assert_eq!(
+            Directive::CondIf(Argument("x+b*c".to_string())),
+            parse_directive(".if x+b*c").unwrap().1,
+        );
+        assert_eq!(Directive::CondElse, parse_directive(".else").unwrap().1,);
+        assert_eq!(Directive::CondEndif, parse_directive(".endif").unwrap().1,);
     }
 
     #[test]
@@ -3059,6 +3199,246 @@ start = 833 - / 23
         t4=4
         t5=5
         t6=6
+"##
+            )
+        );
+        //
+        // conditionals
+        assert_eq!(
+            Ok(vec![12, 1]),
+            assemble_helper(
+                r##".bits 16
+                a=4
+.if a==4
+                .byte 12
+.endif
+                .byte 1
+"##
+            )
+        );
+        assert_eq!(
+            Ok(vec![1]),
+            assemble_helper(
+                r##".bits 16
+                a=3
+.if a==4
+                .byte 12
+.endif
+                .byte 1
+"##
+            )
+        );
+        assert_eq!(
+            Ok(vec![12, 1]),
+            assemble_helper(
+                r##".bits 16
+                a=4
+.if a==4
+                .byte 12
+.else
+                .byte 13
+.endif
+                .byte 1
+"##
+            )
+        );
+        assert_eq!(
+            Ok(vec![13, 1]),
+            assemble_helper(
+                r##".bits 16
+                a=3
+.if a==4
+                .byte 12
+.else
+                .byte 13
+.endif
+                .byte 1
+"##
+            )
+        );
+        //
+        assert_eq!(
+            Ok(vec![12, 1]),
+            assemble_helper(
+                r##".bits 16
+                a=4
+                b=3
+.if a==4
+    .if b==3
+                .byte 12
+    .else
+                .byte 14
+    .endif
+.else
+    .if b==3
+                .byte 13
+    .else
+                .byte 15
+    .endif
+.endif
+                .byte 1
+"##
+            )
+        );
+        assert_eq!(
+            Ok(vec![14, 1]),
+            assemble_helper(
+                r##".bits 16
+                a=4
+                b=2
+.if a==4
+    .if b==3
+                .byte 12
+    .else
+                .byte 14
+    .endif
+.else
+    .if b==3
+                .byte 13
+    .else
+                .byte 15
+    .endif
+.endif
+                .byte 1
+"##
+            )
+        );
+        assert_eq!(
+            Ok(vec![13, 1]),
+            assemble_helper(
+                r##".bits 16
+                a=5
+                b=3
+.if a==4
+    .if b==3
+                .byte 12
+    .else
+                .byte 14
+    .endif
+.else
+    .if b==3
+                .byte 13
+    .else
+                .byte 15
+    .endif
+.endif
+                .byte 1
+"##
+            )
+        );
+        assert_eq!(
+            Ok(vec![15, 1]),
+            assemble_helper(
+                r##".bits 16
+                a=5
+                b=2
+.if a==4
+    .if b==3
+                .byte 12
+    .else
+                .byte 14
+    .endif
+.else
+    .if b==3
+                .byte 13
+    .else
+                .byte 15
+    .endif
+.endif
+                .byte 1
+"##
+            )
+        );
+        //
+        assert_eq!(
+            Ok(vec![0xa4, 0x9, 1]),
+            assemble_helper(
+                r##".bits 16
+                a=4
+                b=3
+.if a==4
+    .if b==3
+                and [2],[1]
+    .else
+                and [3],[1]
+    .endif
+.else
+    .if b==3
+                and [4],[1]
+    .else
+                and [5],[1]
+    .endif
+.endif
+                .byte 1
+"##
+            )
+        );
+        assert_eq!(
+            Ok(vec![0xb4, 0x9, 1]),
+            assemble_helper(
+                r##".bits 16
+                a=4
+                b=2
+.if a==4
+    .if b==3
+                and [2],[1]
+    .else
+                and [3],[1]
+    .endif
+.else
+    .if b==3
+                and [4],[1]
+    .else
+                and [5],[1]
+    .endif
+.endif
+                .byte 1
+"##
+            )
+        );
+        assert_eq!(
+            Ok(vec![0xc4, 0x9, 1]),
+            assemble_helper(
+                r##".bits 16
+                a=5
+                b=3
+.if a==4
+    .if b==3
+                and [2],[1]
+    .else
+                and [3],[1]
+    .endif
+.else
+    .if b==3
+                and [4],[1]
+    .else
+                and [5],[1]
+    .endif
+.endif
+                .byte 1
+"##
+            )
+        );
+        assert_eq!(
+            Ok(vec![0xd4, 0x9, 1]),
+            assemble_helper(
+                r##".bits 16
+                a=5
+                b=2
+.if a==4
+    .if b==3
+                and [2],[1]
+    .else
+                and [3],[1]
+    .endif
+.else
+    .if b==3
+                and [4],[1]
+    .else
+                and [5],[1]
+    .endif
+.endif
+                .byte 1
 "##
             )
         );
