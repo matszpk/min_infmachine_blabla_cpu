@@ -660,6 +660,8 @@ impl AssembleError {
     }
 }
 
+impl std::error::Error for PosAssembleError {}
+
 impl Display for PosAssembleError {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         write!(f, "{}:{}: {}", self.file, self.line_no, self.error)
@@ -865,6 +867,7 @@ fn apply_changes(
 }
 
 fn resolve_expr<'a>(
+    stmt_no: usize,
     bits: usize,
     depth_count: usize,
     resolved: &String,
@@ -876,9 +879,11 @@ fn resolve_expr<'a>(
     var_map: &mut HashMap<String, (i128, bool)>,
     unresolved_map: &mut HashMap<usize, (ExprDest, HashMap<String, i128>)>,
     resolve_var_map: &mut HashMap<String, Vec<usize>>,
-) -> Result<(), AssembleError> {
+) -> Result<(), PosAssembleError> {
+    let file = statements[stmt_no].0.clone();
+    let line_no = statements[stmt_no].1;
     if depth_count == 0 {
-        return Err(AssembleError::ResolvementTooDeep);
+        return Err(AssembleError::ResolvementTooDeep.to_pos(file.clone(), line_no));
     }
     if let Some(unresolved_ids) = resolve_var_map.remove(resolved) {
         for unres_id in unresolved_ids {
@@ -900,8 +905,11 @@ fn resolve_expr<'a>(
                 // always set PC after settng variables
                 expr_ctx.add_variable::<i128>("__pc__", expr_dest.pc);
                 let (expr, chp) = get_expr_dest(statements, expr_dest);
+                let dest_file = statements[expr_dest.stmt_no].0.clone();
+                let dest_line_no = statements[expr_dest.stmt_no].1;
                 let new_res_val = expr_ctx.evaluate::<i128>(expr).map_err(|e| {
                     AssembleError::BadExpression(expr.to_string(), e.into_inner().to_string())
+                        .to_pos(dest_file.clone(), dest_line_no)
                 })?;
                 let new_hint = apply_changes(bits, code, expr_dest.arg_pc, chp, new_res_val, {
                     let arg = u8::from(chp == ChangePlace::InstrImm2);
@@ -920,6 +928,7 @@ fn resolve_expr<'a>(
                 if chp == ChangePlace::Var {
                     // resolve new variables
                     resolve_expr(
+                        stmt_no,
                         bits,
                         depth_count - 1,
                         match &statements[expr_dest.stmt_no].2 {
@@ -982,15 +991,19 @@ fn try_eval_expr(
 
 // return value or unresolved variables
 fn try_eval_expr_wrapper(
+    file: Rc<String>,
+    line_no: usize,
     var_map: &HashMap<String, (i128, bool)>,
     expr_ctx: &mut Context<TypeSet128>,
     expr: &str,
-) -> Result<i128, AssembleError> {
+) -> Result<i128, PosAssembleError> {
     try_eval_expr(var_map, expr_ctx, expr).map_err(|e| match e {
         ExprError::UnresolvedResolved(unres, _) => {
-            AssembleError::UnresolvedInExpression(expr.to_string(), unres)
+            AssembleError::UnresolvedInExpression(expr.to_string(), unres).to_pos(file, line_no)
         }
-        ExprError::BadExpression(e1, e2) => AssembleError::BadExpression(e1, e2),
+        ExprError::BadExpression(e1, e2) => {
+            AssembleError::BadExpression(e1, e2).to_pos(file, line_no)
+        }
     })
 }
 
@@ -1024,15 +1037,19 @@ fn try_eval_boolexpr(
 
 // return value or unresolved variables
 fn try_eval_boolexpr_wrapper(
+    file: Rc<String>,
+    line_no: usize,
     var_map: &HashMap<String, (i128, bool)>,
     expr_ctx: &mut Context<TypeSet128>,
     expr: &str,
-) -> Result<bool, AssembleError> {
+) -> Result<bool, PosAssembleError> {
     try_eval_boolexpr(var_map, expr_ctx, expr).map_err(|e| match e {
         ExprError::UnresolvedResolved(unres, _) => {
-            AssembleError::UnresolvedInExpression(expr.to_string(), unres)
+            AssembleError::UnresolvedInExpression(expr.to_string(), unres).to_pos(file, line_no)
         }
-        ExprError::BadExpression(e1, e2) => AssembleError::BadExpression(e1, e2),
+        ExprError::BadExpression(e1, e2) => {
+            AssembleError::BadExpression(e1, e2).to_pos(file, line_no)
+        }
     })
 }
 
@@ -1120,7 +1137,7 @@ fn reserve_operand(
 fn pass_assemble(
     statements: &[(Rc<String>, usize, Statement)],
     hints: &[HintOpSize],
-) -> Result<(Vec<u8>, Vec<HintOpSize>), AssembleError> {
+) -> Result<(Vec<u8>, Vec<HintOpSize>), PosAssembleError> {
     // value - (value, label) - if label true then label.
     let mut var_map = HashMap::<String, (i128, bool)>::new();
     // key - unresolved id, value - expression destination
@@ -1142,8 +1159,13 @@ fn pass_assemble(
     let mut bits_defined = false;
     // conditional stack (for if else endif)
     let mut cond_stack: Vec<bool> = vec![];
+    let file = statements
+        .get(0)
+        .map(|(file, _, _)| file.clone())
+        .unwrap_or(Rc::new(String::new()));
     // first pass
     for (si, (file, line_no, stmt)) in statements.into_iter().enumerate() {
+        let line_no = *line_no;
         let do_stmt = cond_stack.last().copied().unwrap_or(true);
         expr_ctx.add_variable::<i128>("__pc__", pc);
         var_map.insert("__pc__".to_string(), (pc, true));
@@ -1153,6 +1175,7 @@ fn pass_assemble(
                     if var_map.insert(label.clone(), (pc, true)).is_none() {
                         expr_ctx.add_variable(label, pc);
                         resolve_expr(
+                            si,
                             bits,
                             RESOLVE_DEPTH,
                             label,
@@ -1166,7 +1189,8 @@ fn pass_assemble(
                             &mut resolve_var_map,
                         )?;
                     } else {
-                        return Err(AssembleError::DefinedLabel(label.to_string()));
+                        return Err(AssembleError::DefinedLabel(label.to_string())
+                            .to_pos(file.clone(), line_no));
                     }
                 }
             }
@@ -1176,13 +1200,15 @@ fn pass_assemble(
                         Ok(value) => {
                             if let Some((_, label)) = var_map.get(name) {
                                 if *label {
-                                    return Err(AssembleError::DefinedLabel(name.to_string()));
+                                    return Err(AssembleError::DefinedLabel(name.to_string())
+                                        .to_pos(file.clone(), line_no));
                                 }
                             }
                             let old = var_map.insert(name.to_string(), (value, false));
                             expr_ctx.add_variable(name, value);
                             if old.is_none() {
                                 resolve_expr(
+                                    si,
                                     bits,
                                     RESOLVE_DEPTH,
                                     name,
@@ -1211,7 +1237,9 @@ fn pass_assemble(
                             );
                         }
                         Err(ExprError::BadExpression(e1, e2)) => {
-                            return Err(AssembleError::BadExpression(e1, e2));
+                            return Err(
+                                AssembleError::BadExpression(e1, e2).to_pos(file.clone(), line_no)
+                            );
                         }
                     }
                 }
@@ -1220,14 +1248,22 @@ fn pass_assemble(
                 Directive::Bits(expr) => {
                     if do_stmt {
                         if bits_defined {
-                            return Err(AssembleError::BitsAlreadyDefined);
+                            return Err(
+                                AssembleError::BitsAlreadyDefined.to_pos(file.clone(), line_no)
+                            );
                         }
-                        let value = try_eval_expr_wrapper(&var_map, &mut expr_ctx, &expr.0)?;
+                        let value = try_eval_expr_wrapper(
+                            file.clone(),
+                            line_no,
+                            &var_map,
+                            &mut expr_ctx,
+                            &expr.0,
+                        )?;
                         if value.count_ones() != 1
                             || value < 4
                             || value > i128::try_from(usize::MAX).unwrap_or(i128::MAX)
                         {
-                            return Err(AssembleError::BadBits(value));
+                            return Err(AssembleError::BadBits(value).to_pos(file.clone(), line_no));
                         }
                         bits = usize::try_from(value).unwrap();
                         max_nibble_count = u8::try_from(std::cmp::min(bits / 3, 128 / 3)).unwrap();
@@ -1239,13 +1275,29 @@ fn pass_assemble(
                         if (pc & 1) != 0 {
                             pc += 1; // align to byte
                         }
-                        let align = try_eval_expr_wrapper(&var_map, &mut expr_ctx, &align.0)?;
+                        let align = try_eval_expr_wrapper(
+                            file.clone(),
+                            line_no,
+                            &var_map,
+                            &mut expr_ctx,
+                            &align.0,
+                        )?;
                         let fill = fill
                             .as_ref()
-                            .map(|x| try_eval_expr_wrapper(&var_map, &mut expr_ctx, &x.0))
+                            .map(|x| {
+                                try_eval_expr_wrapper(
+                                    file.clone(),
+                                    line_no,
+                                    &var_map,
+                                    &mut expr_ctx,
+                                    &x.0,
+                                )
+                            })
                             .unwrap_or(Ok(0))?;
                         if align < 0 || align > i128::try_from(usize::MAX).unwrap_or(i128::MAX) {
-                            return Err(AssembleError::BadAlign(align));
+                            return Err(
+                                AssembleError::BadAlign(align).to_pos(file.clone(), line_no)
+                            );
                         }
                         let fill = u8::try_from(fill & 0xff).unwrap();
                         let pc2 = pc >> 1;
@@ -1263,13 +1315,29 @@ fn pass_assemble(
                         if (pc & 1) != 0 {
                             pc += 1; // align to byte
                         }
-                        let offset = try_eval_expr_wrapper(&var_map, &mut expr_ctx, &offset.0)?;
+                        let offset = try_eval_expr_wrapper(
+                            file.clone(),
+                            line_no,
+                            &var_map,
+                            &mut expr_ctx,
+                            &offset.0,
+                        )?;
                         let fill = fill
                             .as_ref()
-                            .map(|x| try_eval_expr_wrapper(&var_map, &mut expr_ctx, &x.0))
+                            .map(|x| {
+                                try_eval_expr_wrapper(
+                                    file.clone(),
+                                    line_no,
+                                    &var_map,
+                                    &mut expr_ctx,
+                                    &x.0,
+                                )
+                            })
                             .unwrap_or(Ok(0))?;
                         if offset < 0 || offset > i128::try_from(usize::MAX).unwrap_or(i128::MAX) {
-                            return Err(AssembleError::BadOffset(offset));
+                            return Err(
+                                AssembleError::BadOffset(offset).to_pos(file.clone(), line_no)
+                            );
                         }
                         let fill = u8::try_from(fill & 0xff).unwrap();
                         let offset_usize = usize::try_from(offset).unwrap();
@@ -1290,7 +1358,8 @@ fn pass_assemble(
                             DataDirective::DataOword => 16,
                             DataDirective::DataMword => {
                                 if bits < 8 {
-                                    return Err(AssembleError::BitsTooSmall(bits));
+                                    return Err(AssembleError::BitsTooSmall(bits)
+                                        .to_pos(file.clone(), line_no));
                                 }
                                 bits >> 3
                             }
@@ -1353,7 +1422,8 @@ fn pass_assemble(
                                     code.extend(std::iter::repeat(0).take(entry_len));
                                 }
                                 Err(ExprError::BadExpression(e1, e2)) => {
-                                    return Err(AssembleError::BadExpression(e1, e2));
+                                    return Err(AssembleError::BadExpression(e1, e2)
+                                        .to_pos(file.clone(), line_no));
                                 }
                             }
                             pc += i128::try_from(entry_len).unwrap() << 1;
@@ -1371,7 +1441,13 @@ fn pass_assemble(
                     }
                 }
                 Directive::CondIf(cond) => {
-                    let value = try_eval_boolexpr_wrapper(&var_map, &mut expr_ctx, &cond.0)?;
+                    let value = try_eval_boolexpr_wrapper(
+                        file.clone(),
+                        line_no,
+                        &var_map,
+                        &mut expr_ctx,
+                        &cond.0,
+                    )?;
                     cond_stack.push(value & do_stmt);
                 }
                 Directive::CondElse => {
@@ -1385,12 +1461,12 @@ fn pass_assemble(
                             *cond = !*cond;
                         }
                     } else {
-                        return Err(AssembleError::NoCondBefore);
+                        return Err(AssembleError::NoCondBefore.to_pos(file.clone(), line_no));
                     }
                 }
                 Directive::CondEndif => {
                     if cond_stack.pop().is_none() {
-                        return Err(AssembleError::NoCondBefore);
+                        return Err(AssembleError::NoCondBefore.to_pos(file.clone(), line_no));
                     }
                 }
             },
@@ -1495,7 +1571,8 @@ fn pass_assemble(
                                     (value, nibble_count)
                                 };
                                 if nibble_count > max_nibble_count {
-                                    return Err(AssembleError::OperandTooLong(value as i128));
+                                    return Err(AssembleError::OperandTooLong(value as i128)
+                                        .to_pos(file.clone(), line_no));
                                 }
                                 for i in 0..nibble_count {
                                     let nibble_val = u8::try_from(
@@ -1528,11 +1605,13 @@ fn pass_assemble(
                                     0,
                                 );
                                 if res_nibbles > max_nibble_count {
-                                    return Err(AssembleError::OperandTooLong2(op1.clone()));
+                                    return Err(AssembleError::OperandTooLong2(op1.clone())
+                                        .to_pos(file.clone(), line_no));
                                 }
                             }
                             Err(ExprError::BadExpression(e1, e2)) => {
-                                return Err(AssembleError::BadExpression(e1, e2));
+                                return Err(AssembleError::BadExpression(e1, e2)
+                                    .to_pos(file.clone(), line_no));
                             }
                         }
                     }
@@ -1544,7 +1623,8 @@ fn pass_assemble(
                                 let nibble_count =
                                     std::cmp::max(u8::try_from((req_bits + 2) / 3).unwrap(), 1);
                                 if nibble_count > max_nibble_count {
-                                    return Err(AssembleError::OperandTooLong(value as i128));
+                                    return Err(AssembleError::OperandTooLong(value as i128)
+                                        .to_pos(file.clone(), line_no));
                                 }
                                 for i in 0..nibble_count {
                                     let nibble_val = u8::try_from(
@@ -1577,11 +1657,13 @@ fn pass_assemble(
                                     1,
                                 );
                                 if res_nibbles > max_nibble_count {
-                                    return Err(AssembleError::OperandTooLong2(op2.clone()));
+                                    return Err(AssembleError::OperandTooLong2(op2.clone())
+                                        .to_pos(file.clone(), line_no));
                                 }
                             }
                             Err(ExprError::BadExpression(e1, e2)) => {
-                                return Err(AssembleError::BadExpression(e1, e2));
+                                return Err(AssembleError::BadExpression(e1, e2)
+                                    .to_pos(file.clone(), line_no));
                             }
                         }
                     }
@@ -1590,12 +1672,12 @@ fn pass_assemble(
         }
     }
     if !cond_stack.is_empty() {
-        return Err(AssembleError::UnclosedCond);
+        return Err(AssembleError::UnclosedCond.to_pos(file.clone(), 0));
     }
     if !resolve_var_map.is_empty() {
         let mut unres = resolve_var_map.keys().cloned().collect::<Vec<_>>();
         unres.sort();
-        return Err(AssembleError::UnresolvedVars(unres));
+        return Err(AssembleError::UnresolvedVars(unres).to_pos(file.clone(), 0));
     }
     new_hints.sort();
     Ok((code, new_hints))
@@ -1603,14 +1685,18 @@ fn pass_assemble(
 
 const PASS_NUM: usize = 100;
 
-fn assemble(statements: &[(Rc<String>, usize, Statement)]) -> Result<Vec<u8>, AssembleError> {
+fn assemble(statements: &[(Rc<String>, usize, Statement)]) -> Result<Vec<u8>, PosAssembleError> {
+    let file = statements
+        .get(0)
+        .map(|(file, _, _)| file.clone())
+        .unwrap_or(Rc::new(String::new()));
     {
         let first_instr_dir = statements
             .iter()
             .find(|(_, _, stmt)| matches!(*stmt, Statement::Directive(_) | Statement::Instr(_)));
         if let Some((_, _, stmt)) = first_instr_dir {
             if !matches!(stmt, Statement::Directive(Directive::Bits(_))) {
-                return Err(AssembleError::FirstNotBits);
+                return Err(AssembleError::FirstNotBits.to_pos(file.clone(), 0));
             }
         }
     }
@@ -1619,7 +1705,7 @@ fn assemble(statements: &[(Rc<String>, usize, Statement)]) -> Result<Vec<u8>, As
     let mut pass = 0;
     loop {
         if pass >= PASS_NUM {
-            return Err(AssembleError::TooManyPasses);
+            return Err(AssembleError::TooManyPasses.to_pos(file.clone(), 0));
         }
         println!("Pass {}", pass);
         let (new_out, new_hints) = pass_assemble(statements, &old_hints)?;
@@ -3047,16 +3133,19 @@ xxx:
         //
         // errors
         assert_eq!(
-            Err("Bad bits: 333".to_string()),
+            Err("main:1: Bad bits: 333".to_string()),
             assemble_helper(".bits 333\n")
         );
         assert_eq!(
-            Err("Bad bits: -16".to_string()),
+            Err("main:1: Bad bits: -16".to_string()),
             assemble_helper(".bits -16\n")
         );
-        assert_eq!(Err("Bad bits: 2".to_string()), assemble_helper(".bits 2\n"));
         assert_eq!(
-            Err("First statement is not .bits".to_string()),
+            Err("main:1: Bad bits: 2".to_string()),
+            assemble_helper(".bits 2\n")
+        );
+        assert_eq!(
+            Err("main:0: First statement is not .bits".to_string()),
             assemble_helper(
                 r##".byte 111
         .bits 16
@@ -3064,7 +3153,7 @@ xxx:
             )
         );
         assert_eq!(
-            Err("First statement is not .bits".to_string()),
+            Err("main:0: First statement is not .bits".to_string()),
             assemble_helper(
                 r##"    clc
         .bits 16
@@ -3072,7 +3161,7 @@ xxx:
             )
         );
         assert_eq!(
-            Err("Unresolved variables: [\"b\"]".to_string()),
+            Err("main:0: Unresolved variables: [\"b\"]".to_string()),
             assemble_helper(
                 r##".bits 16
             .word 23+b
@@ -3080,7 +3169,7 @@ xxx:
             )
         );
         assert_eq!(
-            Err("Unresolved variables: [\"b\"]".to_string()),
+            Err("main:0: Unresolved variables: [\"b\"]".to_string()),
             assemble_helper(
                 r##".bits 16
             a = 23+b
@@ -3088,7 +3177,7 @@ xxx:
             )
         );
         assert_eq!(
-            Err("Label __pc__ already defined".to_string()),
+            Err("main:2: Label __pc__ already defined".to_string()),
             assemble_helper(
                 r##".bits 16
 __pc__:
@@ -3097,7 +3186,7 @@ __pc__:
             )
         );
         assert_eq!(
-            Err("Label __pc__ already defined".to_string()),
+            Err("main:2: Label __pc__ already defined".to_string()),
             assemble_helper(
                 r##".bits 16
 __pc__ = 6
@@ -3106,7 +3195,7 @@ __pc__ = 6
             )
         );
         assert_eq!(
-            Err("Label start already defined".to_string()),
+            Err("main:4: Label start already defined".to_string()),
             assemble_helper(
                 r##".bits 16
 start:
@@ -3116,7 +3205,7 @@ start:
             )
         );
         assert_eq!(
-            Err("Label start already defined".to_string()),
+            Err("main:4: Label start already defined".to_string()),
             assemble_helper(
                 r##".bits 16
 start:
@@ -3126,7 +3215,7 @@ start = 1123
             )
         );
         assert_eq!(
-            Err("Label start already defined".to_string()),
+            Err("main:4: Label start already defined".to_string()),
             assemble_helper(
                 r##".bits 16
 start = 5811
@@ -3137,7 +3226,7 @@ start:
         );
         assert_eq!(
             Err(concat!(
-                "Bad expression 833  - / 23: Evaluation error: Parser error: ",
+                "main:2: Bad expression 833  - / 23: Evaluation error: Parser error: ",
                 "Parse error: Expected variable, literal, or '('"
             )
             .to_string()),
@@ -3149,7 +3238,7 @@ start = 833 - / 23
             )
         );
         assert_eq!(
-            Err("Unresolved in expression a+b+c: [\"a\", \"b\", \"c\"]".to_string()),
+            Err("main:2: Unresolved in expression a+b+c: [\"a\", \"b\", \"c\"]".to_string()),
             assemble_helper(
                 r##".bits 16
             .skip a+b+c
@@ -3157,7 +3246,7 @@ start = 833 - / 23
             )
         );
         assert_eq!(
-            Err("Bad offset: -66".to_string()),
+            Err("main:2: Bad offset: -66".to_string()),
             assemble_helper(
                 r##".bits 16
             .skip -66
@@ -3165,7 +3254,7 @@ start = 833 - / 23
             )
         );
         assert_eq!(
-            Err("Bad alignment: -24".to_string()),
+            Err("main:2: Bad alignment: -24".to_string()),
             assemble_helper(
                 r##".bits 16
             .align -24
@@ -3173,7 +3262,7 @@ start = 833 - / 23
             )
         );
         assert_eq!(
-            Err("Bits too small: 4".to_string()),
+            Err("main:2: Bits too small: 4".to_string()),
             assemble_helper(
                 r##".bits 4
             .mword 22
@@ -3181,7 +3270,7 @@ start = 833 - / 23
             )
         );
         assert_eq!(
-            Err("Operand too long: 234842".to_string()),
+            Err("main:2: Operand too long: 234842".to_string()),
             assemble_helper(
                 r##".bits 16
             push 234842
@@ -3189,7 +3278,7 @@ start = 833 - / 23
             )
         );
         assert_eq!(
-            Err("Operand too long: 64".to_string()),
+            Err("main:2: Operand too long: 64".to_string()),
             assemble_helper(
                 r##".bits 8
             push 64
@@ -3197,7 +3286,7 @@ start = 833 - / 23
             )
         );
         assert_eq!(
-            Err("Operand too long: -37771".to_string()),
+            Err("main:2: Operand too long: -37771".to_string()),
             assemble_helper(
                 r##".bits 16
             push -37771
@@ -3205,7 +3294,7 @@ start = 833 - / 23
             )
         );
         assert_eq!(
-            Err("Operand too long: b".to_string()),
+            Err("main:2: Operand too long: b".to_string()),
             assemble_helper(
                 r##".bits 16
             push b
@@ -3214,7 +3303,7 @@ start = 833 - / 23
             )
         );
         assert_eq!(
-            Err("Operand too long: 234842".to_string()),
+            Err("main:2: Operand too long: 234842".to_string()),
             assemble_helper(
                 r##".bits 16
             or [1], [234842]
@@ -3222,7 +3311,7 @@ start = 833 - / 23
             )
         );
         assert_eq!(
-            Err("Operand too long: 64".to_string()),
+            Err("main:2: Operand too long: 64".to_string()),
             assemble_helper(
                 r##".bits 8
             or [1], [64]
@@ -3230,7 +3319,7 @@ start = 833 - / 23
             )
         );
         assert_eq!(
-            Err("Operand too long: -37771".to_string()),
+            Err("main:2: Operand too long: -37771".to_string()),
             assemble_helper(
                 r##".bits 16
             or [1], [-37771]
@@ -3238,11 +3327,25 @@ start = 833 - / 23
             )
         );
         assert_eq!(
-            Err("Operand too long: b".to_string()),
+            Err("main:2: Operand too long: b".to_string()),
             assemble_helper(
                 r##".bits 16
             or [1], [b]
             b=234842
+"##
+            )
+        );
+        assert_eq!(
+            Err(concat!(
+                "main:2: Bad expression 833 * a  - / 23: Evaluation error: Parser error: ",
+                "Parse error: Expected variable, literal, or '('"
+            )
+            .to_string()),
+            assemble_helper(
+                r##".bits 16
+start = 833 * a - / 23
+            clc
+    a = 45
 "##
             )
         );
