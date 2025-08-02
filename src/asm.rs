@@ -1780,9 +1780,9 @@ fn assemble(statements: &[(Rc<String>, usize, Statement)]) -> Result<Vec<u8>, Po
         let first_instr_dir = statements
             .iter()
             .find(|(_, _, stmt)| matches!(*stmt, Statement::Directive(_) | Statement::Instr(_)));
-        if let Some((_, _, stmt)) = first_instr_dir {
+        if let Some((this_file, line_no, stmt)) = first_instr_dir {
             if !matches!(stmt, Statement::Directive(Directive::Bits(_))) {
-                return Err(AssembleError::FirstNotBits.to_pos(file.clone(), 0));
+                return Err(AssembleError::FirstNotBits.to_pos(this_file.clone(), *line_no));
             }
         }
     }
@@ -3281,7 +3281,7 @@ xxx:
             assemble_helper(".bits 2\n")
         );
         assert_eq!(
-            Err("main:0: First statement is not .bits".to_string()),
+            Err("main:1: First statement is not .bits".to_string()),
             assemble_helper(
                 r##".byte 111
         .bits 16
@@ -3289,7 +3289,7 @@ xxx:
             )
         );
         assert_eq!(
-            Err("main:0: First statement is not .bits".to_string()),
+            Err("main:1: First statement is not .bits".to_string()),
             assemble_helper(
                 r##"    clc
         .bits 16
