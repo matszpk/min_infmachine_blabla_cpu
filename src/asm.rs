@@ -176,6 +176,7 @@ enum Directive {
     Align(Argument, Option<Argument>),
     Data(DataDirective, Vec<Argument>),
     Skip(Argument, Option<Argument>),
+    StringData(Vec<String>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -197,6 +198,27 @@ fn identifier(input: &str) -> VIResult {
             alt((cc::alpha1, bc::tag("_"))),
             many0_count(alt((cc::alphanumeric1, bc::tag("_")))),
         )),
+    )(input)
+}
+
+fn escaped_string(input: &str) -> VOIResult<String> {
+    context(
+        "parse_string",
+        map(
+            delimited(
+                bc::tag("'"),
+                many0(alt((
+                    value('\\', bc::tag("\\\\")),
+                    value('\'', bc::tag("\\'")),
+                    value('\r', bc::tag("\\r")),
+                    value('\n', bc::tag("\\n")),
+                    value('\t', bc::tag("\\t")),
+                    cc::none_of("\r\n'"),
+                ))),
+                bc::tag("'"),
+            ),
+            |v| String::from_iter(v),
+        ),
     )(input)
 }
 
@@ -494,6 +516,13 @@ fn parse_directive(input: &str) -> VOIResult<Directive> {
                     separated_list0(parse_comma, preceded(cc::space0, argument)),
                 )),
                 |(dir, a)| Directive::Data(dir, a),
+            ),
+            map(
+                tuple((
+                    preceded(cc::space0, bc::tag(".string")),
+                    separated_list0(parse_comma, preceded(cc::space0, escaped_string)),
+                )),
+                |(_, a)| Directive::StringData(a),
             ),
         )),
     )(input)
@@ -1205,6 +1234,14 @@ fn pass_assemble(
                         pc += i128::try_from(entry_len).unwrap() << 1;
                     }
                 }
+                Directive::StringData(data) => {
+                    if (pc & 1) != 0 {
+                        pc += 1; // align to byte
+                    }
+                    for single_string in data.into_iter() {
+                        code.extend(single_string.as_bytes());
+                    }
+                }
             },
             Statement::Instr(instr) => {
                 let instr_pc = pc;
@@ -1432,6 +1469,22 @@ fn assemble(statements: &[Statement]) -> Result<Vec<u8>, AssembleError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_escaped_string() {
+        assert_eq!(
+            "ala ma kota".to_string(),
+            escaped_string("\'ala ma kota\'").unwrap().1
+        );
+        assert_eq!(
+            "ala ma kota\r\n".to_string(),
+            escaped_string("\'ala ma kota\\r\\n\'").unwrap().1
+        );
+        assert_eq!(
+            "ala ma 'kota'\r\n".to_string(),
+            escaped_string("\'ala ma \\'kota\\'\\r\\n\'").unwrap().1
+        );
+    }
 
     #[test]
     fn test_parse_instruction() {
@@ -1860,6 +1913,16 @@ mod tests {
                 ]
             ),
             parse_directive(".mint a,b,c").unwrap().1,
+        );
+        assert_eq!(
+            Directive::StringData(vec![
+                "ala".to_string(),
+                "bxx".to_string(),
+                "wow".to_string(),
+            ]),
+            parse_directive(r##".string 'ala', 'bxx', 'wow'"##)
+                .unwrap()
+                .1,
         );
     }
 
@@ -2410,6 +2473,17 @@ start:   stop
                 r##".bits 256
         mov [[3]], [[6]]
         .mword -596051
+"##
+            )
+        );
+        assert_eq!(
+            Ok(vec![
+                0xb0, 0xe, b'a', b'l', b'a', b'm', b'a', b'k', b'o', b't', b'a'
+            ]),
+            assemble_helper(
+                r##".bits 16
+        mov [[3]], [[6]]
+        .string 'ala', 'ma', 'kota'
 "##
             )
         );
