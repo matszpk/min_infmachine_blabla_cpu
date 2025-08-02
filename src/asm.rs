@@ -928,7 +928,7 @@ fn resolve_expr<'a>(
                 if chp == ChangePlace::Var {
                     // resolve new variables
                     resolve_expr(
-                        stmt_no,
+                        expr_dest.stmt_no,
                         bits,
                         depth_count - 1,
                         match &statements[expr_dest.stmt_no].2 {
