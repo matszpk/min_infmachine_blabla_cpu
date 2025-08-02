@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 use std::env;
-use std::fmt::Debug;
+use std::fmt::{Debug, Display, Formatter};
 use std::fs;
+use std::rc::Rc;
 
 use nom::{
     IResult, branch::*, bytes::complete as bc, character::complete as cc, combinator::*, error::*,
@@ -583,18 +584,24 @@ fn parse_statement(input: Span) -> VOIResult<(Option<LabelDef>, Statement)> {
     )(input)
 }
 
-fn parse_source_code(input: &str) -> VOIResult<Vec<Statement>> {
+fn parse_source_code<'a>(
+    file_name: Rc<String>,
+    input: &'a str,
+) -> VOIResult<'a, Vec<(Rc<String>, usize, Statement)>> {
     all_consuming(terminated(
-        many0(preceded(empty_or_comment, parse_statement)),
+        many0(preceded(
+            empty_or_comment,
+            pair(|input: Span<'a>| Ok((input, input.line())), parse_statement),
+        )),
         empty_or_comment,
-    ))(Span::new(input, true))
+    ))(Span::<'a>::new(input, true))
     .map(|(s, list)| {
         let mut out = vec![];
-        for (label, stmt) in list {
+        for (line_no, (label, stmt)) in list {
             if let Some(label) = label {
-                out.push(Statement::LabelDef(label));
+                out.push((file_name.clone(), line_no, Statement::LabelDef(label)));
             }
-            out.push(stmt);
+            out.push((file_name.clone(), line_no, stmt));
         }
         (s, out)
     })
@@ -634,6 +641,29 @@ enum AssembleError {
     UnclosedCond,
     #[error("No conditional before")]
     NoCondBefore,
+}
+
+#[derive(Debug)]
+struct PosAssembleError {
+    file: Rc<String>,
+    line_no: usize,
+    error: AssembleError,
+}
+
+impl AssembleError {
+    fn to_pos(self, file: Rc<String>, line_no: usize) -> PosAssembleError {
+        PosAssembleError {
+            file,
+            line_no,
+            error: self,
+        }
+    }
+}
+
+impl Display for PosAssembleError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(f, "{}:{}: {}", self.file, self.line_no, self.error)
+    }
 }
 
 fn extract_vars_from_expr(expr: &str) -> Vec<String> {
@@ -690,8 +720,11 @@ enum ChangePlace {
     Mword,
 }
 
-fn get_expr_dest(statements: &[Statement], dest: ExprDest) -> (&str, ChangePlace) {
-    match &statements[dest.stmt_no] {
+fn get_expr_dest(
+    statements: &[(Rc<String>, usize, Statement)],
+    dest: ExprDest,
+) -> (&str, ChangePlace) {
+    match &statements[dest.stmt_no].2 {
         Statement::VariableDef(VariableDef(_, val)) => (&val, ChangePlace::Var),
         Statement::Directive(Directive::Data(t, v)) => match t {
             DataDirective::DataByte => (&v[dest.arg_no].0, ChangePlace::Byte),
@@ -837,7 +870,7 @@ fn resolve_expr<'a>(
     resolved: &String,
     value: i128,
     code: &mut Vec<u8>,
-    statements: &[Statement],
+    statements: &[(Rc<String>, usize, Statement)],
     old_hints: &[HintOpSize],
     cur_hints: &mut Vec<HintOpSize>,
     var_map: &mut HashMap<String, (i128, bool)>,
@@ -889,7 +922,7 @@ fn resolve_expr<'a>(
                     resolve_expr(
                         bits,
                         depth_count - 1,
-                        match &statements[expr_dest.stmt_no] {
+                        match &statements[expr_dest.stmt_no].2 {
                             Statement::VariableDef(VariableDef(name, _)) => &name,
                             _ => {
                                 panic!("Unexpected");
@@ -1085,7 +1118,7 @@ fn reserve_operand(
 }
 
 fn pass_assemble(
-    statements: &[Statement],
+    statements: &[(Rc<String>, usize, Statement)],
     hints: &[HintOpSize],
 ) -> Result<(Vec<u8>, Vec<HintOpSize>), AssembleError> {
     // value - (value, label) - if label true then label.
@@ -1110,7 +1143,7 @@ fn pass_assemble(
     // conditional stack (for if else endif)
     let mut cond_stack: Vec<bool> = vec![];
     // first pass
-    for (si, stmt) in statements.into_iter().enumerate() {
+    for (si, (file, line_no, stmt)) in statements.into_iter().enumerate() {
         let do_stmt = cond_stack.last().copied().unwrap_or(true);
         expr_ctx.add_variable::<i128>("__pc__", pc);
         var_map.insert("__pc__".to_string(), (pc, true));
@@ -1570,12 +1603,12 @@ fn pass_assemble(
 
 const PASS_NUM: usize = 100;
 
-fn assemble(statements: &[Statement]) -> Result<Vec<u8>, AssembleError> {
+fn assemble(statements: &[(Rc<String>, usize, Statement)]) -> Result<Vec<u8>, AssembleError> {
     {
         let first_instr_dir = statements
             .iter()
-            .find(|stmt| matches!(*stmt, Statement::Directive(_) | Statement::Instr(_)));
-        if let Some(stmt) = first_instr_dir {
+            .find(|(_, _, stmt)| matches!(*stmt, Statement::Directive(_) | Statement::Instr(_)));
+        if let Some((_, _, stmt)) = first_instr_dir {
             if !matches!(stmt, Statement::Directive(Directive::Bits(_))) {
                 return Err(AssembleError::FirstNotBits);
             }
@@ -2240,26 +2273,64 @@ mod tests {
 
     #[test]
     fn test_parse_source_code() {
+        let filename = Rc::new("main".to_string());
         assert_eq!(
             vec![
-                Statement::Directive(Directive::Bits(Argument("8".to_string()))),
-                Statement::LabelDef(LabelDef("start".to_string())),
-                Statement::Instr(Instruction::ImplInstr {
-                    mnem: ImplMnemonic::InstrClc
-                }),
-                Statement::LabelDef(LabelDef("some".to_string())),
-                Statement::Instr(Instruction::ImplInstr {
-                    mnem: ImplMnemonic::InstrSec
-                }),
-                Statement::LabelDef(LabelDef("lol".to_string())),
-                Statement::VariableDef(VariableDef("x".to_string(), "6     ".to_string())),
-                Statement::LabelDef(LabelDef("hehe".to_string())),
-                Statement::Directive(Directive::Data(
-                    DataDirective::DataDword,
-                    vec![Argument("331".to_string())]
-                )),
+                (
+                    filename.clone(),
+                    1,
+                    Statement::Directive(Directive::Bits(Argument("8".to_string())))
+                ),
+                (
+                    filename.clone(),
+                    2,
+                    Statement::LabelDef(LabelDef("start".to_string()))
+                ),
+                (
+                    filename.clone(),
+                    5,
+                    Statement::Instr(Instruction::ImplInstr {
+                        mnem: ImplMnemonic::InstrClc
+                    })
+                ),
+                (
+                    filename.clone(),
+                    6,
+                    Statement::LabelDef(LabelDef("some".to_string()))
+                ),
+                (
+                    filename.clone(),
+                    6,
+                    Statement::Instr(Instruction::ImplInstr {
+                        mnem: ImplMnemonic::InstrSec
+                    })
+                ),
+                (
+                    filename.clone(),
+                    7,
+                    Statement::LabelDef(LabelDef("lol".to_string()))
+                ),
+                (
+                    filename.clone(),
+                    7,
+                    Statement::VariableDef(VariableDef("x".to_string(), "6     ".to_string()))
+                ),
+                (
+                    filename.clone(),
+                    8,
+                    Statement::LabelDef(LabelDef("hehe".to_string()))
+                ),
+                (
+                    filename.clone(),
+                    8,
+                    Statement::Directive(Directive::Data(
+                        DataDirective::DataDword,
+                        vec![Argument("331".to_string())]
+                    ))
+                ),
             ],
             parse_source_code(
+                filename,
                 r##".bits 8
 start:
 # xxxx
@@ -2573,7 +2644,9 @@ hehe:       .dword 331
     }
 
     fn assemble_helper(input: &str) -> Result<Vec<u8>, String> {
-        let statements = parse_source_code(input).unwrap().1;
+        let statements = parse_source_code(Rc::new("main".to_string()), input)
+            .unwrap()
+            .1;
         assemble(&statements).map_err(|e| e.to_string())
     }
 
@@ -3510,7 +3583,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let input_path = &arg_tbl[0];
         let output_path = &arg_tbl[1];
         let input = fs::read_to_string(input_path)?;
-        match parse_source_code(&input) {
+        match parse_source_code(Rc::new(input_path.clone()), &input) {
             Ok((_, stmts)) => {
                 fs::write(output_path, assemble(&stmts)?)?;
             }
