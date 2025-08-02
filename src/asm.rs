@@ -7,6 +7,7 @@ use nom::{
     IResult, branch::*, bytes::complete as bc, character::complete as cc, combinator::*, error::*,
     multi::*, sequence::*,
 };
+use nom_span::Spanned;
 
 use somni_expr::{Context, TypeSet128};
 
@@ -191,11 +192,13 @@ enum Statement {
     Instr(Instruction),
 }
 
-// parser code
-type VIResult<'a> = IResult<&'a str, &'a str, VerboseError<&'a str>>;
-type VOIResult<'a, T> = IResult<&'a str, T, VerboseError<&'a str>>;
+type Span<'a> = Spanned<&'a str>;
 
-fn identifier(input: &str) -> VIResult {
+// parser code
+type VIResult<'a> = IResult<Span<'a>, Span<'a>, VerboseError<Span<'a>>>;
+type VOIResult<'a, T> = IResult<Span<'a>, T, VerboseError<Span<'a>>>;
+
+fn identifier(input: Span) -> VIResult {
     context(
         "identifier",
         recognize(pair(
@@ -205,7 +208,7 @@ fn identifier(input: &str) -> VIResult {
     )(input)
 }
 
-fn escaped_string(input: &str) -> VOIResult<String> {
+fn escaped_string(input: Span) -> VOIResult<String> {
     context(
         "parse_string",
         map(
@@ -226,7 +229,7 @@ fn escaped_string(input: &str) -> VOIResult<String> {
     )(input)
 }
 
-fn parse_expr(input: &str) -> VOIResult<String> {
+fn parse_expr(input: Span) -> VOIResult<String> {
     context(
         "parse_expr",
         map(
@@ -252,12 +255,12 @@ fn parse_expr(input: &str) -> VOIResult<String> {
                     || c == '>'
                     || c == '$'
             }),
-            |x: &str| x.replace("-", " -").replace("$", " __pc__ "),
+            |x: Span| x.data().replace("-", " -").replace("$", " __pc__ "),
         ),
     )(input)
 }
 
-pub fn empty_or_comment(input: &str) -> VOIResult<()> {
+pub fn empty_or_comment(input: Span) -> VOIResult<()> {
     value(
         (),
         many0_count(alt((
@@ -275,7 +278,7 @@ pub fn empty_or_comment(input: &str) -> VOIResult<()> {
     )(input)
 }
 
-fn parse_label_def(input: &str) -> VOIResult<LabelDef> {
+fn parse_label_def(input: Span) -> VOIResult<LabelDef> {
     context(
         "label_def",
         map(
@@ -288,7 +291,7 @@ fn parse_label_def(input: &str) -> VOIResult<LabelDef> {
     )(input)
 }
 
-fn parse_variable_def(input: &str) -> VOIResult<VariableDef> {
+fn parse_variable_def(input: Span) -> VOIResult<VariableDef> {
     context(
         "variable_def",
         map(
@@ -302,11 +305,11 @@ fn parse_variable_def(input: &str) -> VOIResult<VariableDef> {
     )(input)
 }
 
-fn parse_comma(input: &str) -> VOIResult<()> {
+fn parse_comma(input: Span) -> VOIResult<()> {
     value((), tuple((cc::space0, bc::tag(","), cc::space0)))(input)
 }
 
-fn abs2_mnemonic(input: &str) -> VOIResult<Abs2Mnemonic> {
+fn abs2_mnemonic(input: Span) -> VOIResult<Abs2Mnemonic> {
     context(
         "abs2_mnemonic",
         alt((
@@ -320,7 +323,7 @@ fn abs2_mnemonic(input: &str) -> VOIResult<Abs2Mnemonic> {
     )(input)
 }
 
-fn rel_mnemonic(input: &str) -> VOIResult<RelMnemonic> {
+fn rel_mnemonic(input: Span) -> VOIResult<RelMnemonic> {
     context(
         "rel_mnemonic",
         alt((
@@ -330,7 +333,7 @@ fn rel_mnemonic(input: &str) -> VOIResult<RelMnemonic> {
     )(input)
 }
 
-fn abs_mnemonic(input: &str) -> VOIResult<AbsMnemonic> {
+fn abs_mnemonic(input: Span) -> VOIResult<AbsMnemonic> {
     context(
         "abs_mnemonic",
         alt((
@@ -344,7 +347,7 @@ fn abs_mnemonic(input: &str) -> VOIResult<AbsMnemonic> {
     )(input)
 }
 
-fn imm_mnemonic(input: &str) -> VOIResult<ImmMnemonic> {
+fn imm_mnemonic(input: Span) -> VOIResult<ImmMnemonic> {
     context(
         "imm_mnemonic",
         alt((
@@ -354,7 +357,7 @@ fn imm_mnemonic(input: &str) -> VOIResult<ImmMnemonic> {
     )(input)
 }
 
-fn impl_mnemonic(input: &str) -> VOIResult<ImplMnemonic> {
+fn impl_mnemonic(input: Span) -> VOIResult<ImplMnemonic> {
     context(
         "impl_mnemonic",
         alt((
@@ -367,7 +370,7 @@ fn impl_mnemonic(input: &str) -> VOIResult<ImplMnemonic> {
     )(input)
 }
 
-fn ind_operand(input: &str) -> VOIResult<Operand> {
+fn ind_operand(input: Span) -> VOIResult<Operand> {
     context(
         "ind_operand",
         map(
@@ -381,7 +384,7 @@ fn ind_operand(input: &str) -> VOIResult<Operand> {
     )(input)
 }
 
-fn abs_operand(input: &str) -> VOIResult<Operand> {
+fn abs_operand(input: Span) -> VOIResult<Operand> {
     context(
         "abs_operand",
         map(
@@ -395,14 +398,14 @@ fn abs_operand(input: &str) -> VOIResult<Operand> {
     )(input)
 }
 
-fn imm_operand(input: &str) -> VOIResult<Operand> {
+fn imm_operand(input: Span) -> VOIResult<Operand> {
     context(
         "abs_operand",
         map(preceded(cc::space0, parse_expr), |v| Operand(v.to_string())),
     )(input)
 }
 
-fn parse_instruction(input: &str) -> VOIResult<Instruction> {
+fn parse_instruction(input: Span) -> VOIResult<Instruction> {
     context(
         "instruction",
         alt((
@@ -458,7 +461,7 @@ fn parse_instruction(input: &str) -> VOIResult<Instruction> {
     )(input)
 }
 
-fn argument(input: &str) -> VOIResult<Argument> {
+fn argument(input: Span) -> VOIResult<Argument> {
     context(
         "argument",
         map(preceded(cc::space0, parse_expr), |v| {
@@ -467,7 +470,7 @@ fn argument(input: &str) -> VOIResult<Argument> {
     )(input)
 }
 
-fn data_directive(input: &str) -> VOIResult<DataDirective> {
+fn data_directive(input: Span) -> VOIResult<DataDirective> {
     context(
         "data_directive",
         alt((
@@ -487,7 +490,7 @@ fn data_directive(input: &str) -> VOIResult<DataDirective> {
     )(input)
 }
 
-fn parse_directive(input: &str) -> VOIResult<Directive> {
+fn parse_directive(input: Span) -> VOIResult<Directive> {
     context(
         "directive",
         alt((
@@ -545,7 +548,7 @@ fn parse_directive(input: &str) -> VOIResult<Directive> {
     )(input)
 }
 
-fn parse_statement(input: &str) -> VOIResult<(Option<LabelDef>, Statement)> {
+fn parse_statement(input: Span) -> VOIResult<(Option<LabelDef>, Statement)> {
     context(
         "statement",
         terminated(
@@ -584,7 +587,7 @@ fn parse_source_code(input: &str) -> VOIResult<Vec<Statement>> {
     all_consuming(terminated(
         many0(preceded(empty_or_comment, parse_statement)),
         empty_or_comment,
-    ))(input)
+    ))(Span::new(input, true))
     .map(|(s, list)| {
         let mut out = vec![];
         for (label, stmt) in list {
@@ -1604,20 +1607,30 @@ fn assemble(statements: &[Statement]) -> Result<Vec<u8>, AssembleError> {
 mod tests {
     use super::*;
 
+    fn escaped_string_wrapper(input: &str) -> VOIResult<String> {
+        escaped_string(Span::new(input, true))
+    }
+
     #[test]
     fn test_escaped_string() {
         assert_eq!(
             "ala ma kota".to_string(),
-            escaped_string("\'ala ma kota\'").unwrap().1
+            escaped_string_wrapper("\'ala ma kota\'").unwrap().1
         );
         assert_eq!(
             "ala ma kota\r\n".to_string(),
-            escaped_string("\'ala ma kota\\r\\n\'").unwrap().1
+            escaped_string_wrapper("\'ala ma kota\\r\\n\'").unwrap().1
         );
         assert_eq!(
             "ala ma 'kota'\r\n".to_string(),
-            escaped_string("\'ala ma \\'kota\\'\\r\\n\'").unwrap().1
+            escaped_string_wrapper("\'ala ma \\'kota\\'\\r\\n\'")
+                .unwrap()
+                .1
         );
+    }
+
+    fn parse_instruction_wrapper(input: &str) -> VOIResult<Instruction> {
+        parse_instruction(Span::new(input, true))
     }
 
     #[test]
@@ -1627,21 +1640,25 @@ mod tests {
                 a: Operand("xx + b".to_string()),
                 b: Operand("yy + c".to_string())
             },
-            parse_instruction("mov [[xx + b]], [[yy + c]]").unwrap().1,
+            parse_instruction_wrapper("mov [[xx + b]], [[yy + c]]")
+                .unwrap()
+                .1,
         );
         assert_eq!(
             Instruction::MovIndInstr {
                 a: Operand(" __pc__  + b".to_string()),
                 b: Operand("yy + c".to_string())
             },
-            parse_instruction("mov [[$ + b]], [[yy + c]]").unwrap().1,
+            parse_instruction_wrapper("mov [[$ + b]], [[yy + c]]")
+                .unwrap()
+                .1,
         );
         assert_eq!(
             Instruction::MovIndInstr {
                 a: Operand("xx + b  ".to_string()),
                 b: Operand("yy + c  ".to_string())
             },
-            parse_instruction("  mov   [[  xx + b  ]]  , [[  yy + c  ]]   ")
+            parse_instruction_wrapper("  mov   [[  xx + b  ]]  , [[  yy + c  ]]   ")
                 .unwrap()
                 .1,
         );
@@ -1651,7 +1668,9 @@ mod tests {
                 a: Operand("xx * b".to_string()),
                 b: Operand("yy + c".to_string())
             },
-            parse_instruction("xor [xx * b], [yy + c]").unwrap().1,
+            parse_instruction_wrapper("xor [xx * b], [yy + c]")
+                .unwrap()
+                .1,
         );
         assert_eq!(
             Instruction::Abs2Instr {
@@ -1659,7 +1678,7 @@ mod tests {
                 a: Operand("xx * b   ".to_string()),
                 b: Operand("yy + c  ".to_string())
             },
-            parse_instruction("  xor   [   xx * b   ]   , [  yy + c  ]    ")
+            parse_instruction_wrapper("  xor   [   xx * b   ]   , [  yy + c  ]    ")
                 .unwrap()
                 .1,
         );
@@ -1669,7 +1688,9 @@ mod tests {
                 a: Operand("xx * b".to_string()),
                 b: Operand("yy + c".to_string())
             },
-            parse_instruction("adc [xx * b], [yy + c]").unwrap().1,
+            parse_instruction_wrapper("adc [xx * b], [yy + c]")
+                .unwrap()
+                .1,
         );
         assert_eq!(
             Instruction::Abs2Instr {
@@ -1677,7 +1698,9 @@ mod tests {
                 a: Operand("xx * b".to_string()),
                 b: Operand("yy + c".to_string())
             },
-            parse_instruction("sbc [xx * b], [yy + c]").unwrap().1,
+            parse_instruction_wrapper("sbc [xx * b], [yy + c]")
+                .unwrap()
+                .1,
         );
         assert_eq!(
             Instruction::Abs2Instr {
@@ -1685,7 +1708,9 @@ mod tests {
                 a: Operand("xx * b".to_string()),
                 b: Operand("yy + c".to_string())
             },
-            parse_instruction("and [xx * b], [yy + c]").unwrap().1,
+            parse_instruction_wrapper("and [xx * b], [yy + c]")
+                .unwrap()
+                .1,
         );
         assert_eq!(
             Instruction::Abs2Instr {
@@ -1693,7 +1718,9 @@ mod tests {
                 a: Operand("xx * b".to_string()),
                 b: Operand("yy + c".to_string())
             },
-            parse_instruction("or [xx * b], [yy + c]").unwrap().1,
+            parse_instruction_wrapper("or [xx * b], [yy + c]")
+                .unwrap()
+                .1,
         );
         assert_eq!(
             Instruction::Abs2Instr {
@@ -1701,209 +1728,219 @@ mod tests {
                 a: Operand("xx * b".to_string()),
                 b: Operand("yy + c".to_string())
             },
-            parse_instruction("mov [xx * b], [yy + c]").unwrap().1,
+            parse_instruction_wrapper("mov [xx * b], [yy + c]")
+                .unwrap()
+                .1,
         );
         assert_eq!(
             Instruction::MovImmInstr {
                 a: Operand("xx * b".to_string()),
                 b: Operand("yy + c".to_string())
             },
-            parse_instruction("mov [xx * b], yy + c").unwrap().1,
+            parse_instruction_wrapper("mov [xx * b], yy + c").unwrap().1,
         );
         assert_eq!(
             Instruction::MovImmInstr {
                 a: Operand("xx * b".to_string()),
                 b: Operand("yy + c   ".to_string())
             },
-            parse_instruction("   mov[xx * b],yy + c   ").unwrap().1,
+            parse_instruction_wrapper("   mov[xx * b],yy + c   ")
+                .unwrap()
+                .1,
         );
         assert_eq!(
             Instruction::RelInstr {
                 mnem: RelMnemonic::InstrBcc,
                 a: Operand("ddc".to_string()),
             },
-            parse_instruction("bcc ddc").unwrap().1,
+            parse_instruction_wrapper("bcc ddc").unwrap().1,
         );
         assert_eq!(
             Instruction::RelInstr {
                 mnem: RelMnemonic::InstrBcc,
                 a: Operand("ddc   ".to_string()),
             },
-            parse_instruction("   bcc   ddc   ").unwrap().1,
+            parse_instruction_wrapper("   bcc   ddc   ").unwrap().1,
         );
         assert_eq!(
             Instruction::RelInstr {
                 mnem: RelMnemonic::InstrBne,
                 a: Operand("ddc".to_string()),
             },
-            parse_instruction("bne ddc").unwrap().1,
+            parse_instruction_wrapper("bne ddc").unwrap().1,
         );
         assert_eq!(
             Instruction::AbsInstr {
                 mnem: AbsMnemonic::InstrPush,
                 a: Operand("af/df".to_string()),
             },
-            parse_instruction("push [af/df]").unwrap().1,
+            parse_instruction_wrapper("push [af/df]").unwrap().1,
         );
         assert_eq!(
             Instruction::AbsInstr {
                 mnem: AbsMnemonic::InstrPush,
                 a: Operand("af/df".to_string()),
             },
-            parse_instruction("   push[af/df]   ").unwrap().1,
+            parse_instruction_wrapper("   push[af/df]   ").unwrap().1,
         );
         assert_eq!(
             Instruction::AbsInstr {
                 mnem: AbsMnemonic::InstrJmp,
                 a: Operand("af/df".to_string()),
             },
-            parse_instruction("jmp [af/df]").unwrap().1,
+            parse_instruction_wrapper("jmp [af/df]").unwrap().1,
         );
         assert_eq!(
             Instruction::AbsInstr {
                 mnem: AbsMnemonic::InstrPop,
                 a: Operand("af/df".to_string()),
             },
-            parse_instruction("pop [af/df]").unwrap().1,
+            parse_instruction_wrapper("pop [af/df]").unwrap().1,
         );
         assert_eq!(
             Instruction::AbsInstr {
                 mnem: AbsMnemonic::InstrRor,
                 a: Operand("af/df".to_string()),
             },
-            parse_instruction("ror [af/df]").unwrap().1,
+            parse_instruction_wrapper("ror [af/df]").unwrap().1,
         );
         assert_eq!(
             Instruction::AbsInstr {
                 mnem: AbsMnemonic::InstrLdsp,
                 a: Operand("af/df".to_string()),
             },
-            parse_instruction("ldsp [af/df]").unwrap().1,
+            parse_instruction_wrapper("ldsp [af/df]").unwrap().1,
         );
         assert_eq!(
             Instruction::AbsInstr {
                 mnem: AbsMnemonic::InstrWlen,
                 a: Operand("af/df".to_string()),
             },
-            parse_instruction("wlen [af/df]").unwrap().1,
+            parse_instruction_wrapper("wlen [af/df]").unwrap().1,
         );
         assert_eq!(
             Instruction::ImmInstr {
                 mnem: ImmMnemonic::InstrPush,
                 a: Operand("fgfgf".to_string()),
             },
-            parse_instruction("push fgfgf").unwrap().1,
+            parse_instruction_wrapper("push fgfgf").unwrap().1,
         );
         assert_eq!(
             Instruction::ImmInstr {
                 mnem: ImmMnemonic::InstrPush,
                 a: Operand("fgfgf    ".to_string()),
             },
-            parse_instruction("  push   fgfgf    ").unwrap().1,
+            parse_instruction_wrapper("  push   fgfgf    ").unwrap().1,
         );
         assert_eq!(
             Instruction::ImmInstr {
                 mnem: ImmMnemonic::InstrCall,
                 a: Operand("fgfgf".to_string()),
             },
-            parse_instruction("call fgfgf").unwrap().1,
+            parse_instruction_wrapper("call fgfgf").unwrap().1,
         );
         assert_eq!(
             Instruction::ImplInstr {
                 mnem: ImplMnemonic::InstrRet
             },
-            parse_instruction("ret").unwrap().1,
+            parse_instruction_wrapper("ret").unwrap().1,
         );
         assert_eq!(
             Instruction::ImplInstr {
                 mnem: ImplMnemonic::InstrRet
             },
-            parse_instruction("   ret    ").unwrap().1,
+            parse_instruction_wrapper("   ret    ").unwrap().1,
         );
         assert_eq!(
             Instruction::ImplInstr {
                 mnem: ImplMnemonic::InstrClc
             },
-            parse_instruction("clc").unwrap().1,
+            parse_instruction_wrapper("clc").unwrap().1,
         );
         assert_eq!(
             Instruction::ImplInstr {
                 mnem: ImplMnemonic::InstrSec
             },
-            parse_instruction("sec").unwrap().1,
+            parse_instruction_wrapper("sec").unwrap().1,
         );
         assert_eq!(
             Instruction::ImplInstr {
                 mnem: ImplMnemonic::InstrStop
             },
-            parse_instruction("stop").unwrap().1,
+            parse_instruction_wrapper("stop").unwrap().1,
         );
         assert_eq!(
             Instruction::ImplInstr {
                 mnem: ImplMnemonic::InstrStop2
             },
-            parse_instruction("stop2").unwrap().1,
+            parse_instruction_wrapper("stop2").unwrap().1,
         );
+    }
+
+    fn parse_directive_wrapper(input: &str) -> VOIResult<Directive> {
+        parse_directive(Span::new(input, true))
     }
 
     #[test]
     fn test_parse_directive() {
         assert_eq!(
             Directive::Bits(Argument("x+b*c".to_string())),
-            parse_directive(".bits x+b*c").unwrap().1,
+            parse_directive_wrapper(".bits x+b*c").unwrap().1,
         );
         assert_eq!(
             Directive::Bits(Argument("x+b*c   ".to_string())),
-            parse_directive("  .bits   x+b*c   ").unwrap().1,
+            parse_directive_wrapper("  .bits   x+b*c   ").unwrap().1,
         );
         assert_eq!(
             Directive::Align(Argument("x+b*c".to_string()), None),
-            parse_directive(".align x+b*c").unwrap().1,
+            parse_directive_wrapper(".align x+b*c").unwrap().1,
         );
         assert_eq!(
             Directive::Align(Argument("x+b*c   ".to_string()), None),
-            parse_directive("   .align   x+b*c   ").unwrap().1,
+            parse_directive_wrapper("   .align   x+b*c   ").unwrap().1,
         );
         assert_eq!(
             Directive::Align(
                 Argument("x+b*c".to_string()),
                 Some(Argument("d+y".to_string()))
             ),
-            parse_directive(".align x+b*c, d+y").unwrap().1,
+            parse_directive_wrapper(".align x+b*c, d+y").unwrap().1,
         );
         assert_eq!(
             Directive::Skip(Argument("x+b*c".to_string()), None),
-            parse_directive(".skip x+b*c").unwrap().1,
+            parse_directive_wrapper(".skip x+b*c").unwrap().1,
         );
         assert_eq!(
             Directive::Skip(Argument("x+b*c   ".to_string()), None),
-            parse_directive("  .skip   x+b*c   ").unwrap().1,
+            parse_directive_wrapper("  .skip   x+b*c   ").unwrap().1,
         );
         assert_eq!(
             Directive::Skip(
                 Argument("x+b*c".to_string()),
                 Some(Argument("d+y".to_string()))
             ),
-            parse_directive(".skip x+b*c, d+y").unwrap().1,
+            parse_directive_wrapper(".skip x+b*c, d+y").unwrap().1,
         );
         assert_eq!(
             Directive::Skip(
                 Argument("x+b*c  ".to_string()),
                 Some(Argument("d+y  ".to_string()))
             ),
-            parse_directive("  .skip   x+b*c  ,   d+y  ").unwrap().1,
+            parse_directive_wrapper("  .skip   x+b*c  ,   d+y  ")
+                .unwrap()
+                .1,
         );
         assert_eq!(
             Directive::Skip(Argument("x+b*c".to_string()), None),
-            parse_directive(".space x+b*c").unwrap().1,
+            parse_directive_wrapper(".space x+b*c").unwrap().1,
         );
         assert_eq!(
             Directive::Data(DataDirective::DataByte, vec![]),
-            parse_directive(".byte").unwrap().1,
+            parse_directive_wrapper(".byte").unwrap().1,
         );
         assert_eq!(
             Directive::Data(DataDirective::DataByte, vec![Argument("x+b*c".to_string())]),
-            parse_directive(".byte x+b*c").unwrap().1,
+            parse_directive_wrapper(".byte x+b*c").unwrap().1,
         );
         assert_eq!(
             Directive::Data(
@@ -1914,7 +1951,7 @@ mod tests {
                     Argument("c".to_string()),
                 ]
             ),
-            parse_directive(".byte a,b,c").unwrap().1,
+            parse_directive_wrapper(".byte a,b,c").unwrap().1,
         );
         assert_eq!(
             Directive::Data(
@@ -1925,7 +1962,9 @@ mod tests {
                     Argument("c  ".to_string()),
                 ]
             ),
-            parse_directive("   .byte   a  ,  b  ,   c  ").unwrap().1,
+            parse_directive_wrapper("   .byte   a  ,  b  ,   c  ")
+                .unwrap()
+                .1,
         );
         assert_eq!(
             Directive::Data(
@@ -1936,7 +1975,7 @@ mod tests {
                     Argument("c".to_string()),
                 ]
             ),
-            parse_directive(".word a,b,c").unwrap().1,
+            parse_directive_wrapper(".word a,b,c").unwrap().1,
         );
         assert_eq!(
             Directive::Data(
@@ -1947,7 +1986,7 @@ mod tests {
                     Argument("c".to_string()),
                 ]
             ),
-            parse_directive(".dword a,b,c").unwrap().1,
+            parse_directive_wrapper(".dword a,b,c").unwrap().1,
         );
         assert_eq!(
             Directive::Data(
@@ -1958,7 +1997,7 @@ mod tests {
                     Argument("c".to_string()),
                 ]
             ),
-            parse_directive(".qword a,b,c").unwrap().1,
+            parse_directive_wrapper(".qword a,b,c").unwrap().1,
         );
         assert_eq!(
             Directive::Data(
@@ -1969,7 +2008,7 @@ mod tests {
                     Argument("c".to_string()),
                 ]
             ),
-            parse_directive(".oword a,b,c").unwrap().1,
+            parse_directive_wrapper(".oword a,b,c").unwrap().1,
         );
         assert_eq!(
             Directive::Data(
@@ -1980,7 +2019,7 @@ mod tests {
                     Argument("c".to_string()),
                 ]
             ),
-            parse_directive(".mword a,b,c").unwrap().1,
+            parse_directive_wrapper(".mword a,b,c").unwrap().1,
         );
         assert_eq!(
             Directive::Data(
@@ -1991,7 +2030,7 @@ mod tests {
                     Argument("c".to_string()),
                 ]
             ),
-            parse_directive(".int8 a,b,c").unwrap().1,
+            parse_directive_wrapper(".int8 a,b,c").unwrap().1,
         );
         assert_eq!(
             Directive::Data(
@@ -2002,7 +2041,7 @@ mod tests {
                     Argument("c".to_string()),
                 ]
             ),
-            parse_directive(".int16 a,b,c").unwrap().1,
+            parse_directive_wrapper(".int16 a,b,c").unwrap().1,
         );
         assert_eq!(
             Directive::Data(
@@ -2013,7 +2052,7 @@ mod tests {
                     Argument("c".to_string()),
                 ]
             ),
-            parse_directive(".int32 a,b,c").unwrap().1,
+            parse_directive_wrapper(".int32 a,b,c").unwrap().1,
         );
         assert_eq!(
             Directive::Data(
@@ -2024,7 +2063,7 @@ mod tests {
                     Argument("c".to_string()),
                 ]
             ),
-            parse_directive(".int64 a,b,c").unwrap().1,
+            parse_directive_wrapper(".int64 a,b,c").unwrap().1,
         );
         assert_eq!(
             Directive::Data(
@@ -2035,7 +2074,7 @@ mod tests {
                     Argument("c".to_string()),
                 ]
             ),
-            parse_directive(".int128 a,b,c").unwrap().1,
+            parse_directive_wrapper(".int128 a,b,c").unwrap().1,
         );
         assert_eq!(
             Directive::Data(
@@ -2046,7 +2085,7 @@ mod tests {
                     Argument("c".to_string()),
                 ]
             ),
-            parse_directive(".mint a,b,c").unwrap().1,
+            parse_directive_wrapper(".mint a,b,c").unwrap().1,
         );
         assert_eq!(
             Directive::StringData(vec![
@@ -2054,16 +2093,26 @@ mod tests {
                 "bxx".to_string(),
                 "wow".to_string(),
             ]),
-            parse_directive(r##".string 'ala', 'bxx', 'wow'"##)
+            parse_directive_wrapper(r##".string 'ala', 'bxx', 'wow'"##)
                 .unwrap()
                 .1,
         );
         assert_eq!(
             Directive::CondIf(Argument("x+b*c".to_string())),
-            parse_directive(".if x+b*c").unwrap().1,
+            parse_directive_wrapper(".if x+b*c").unwrap().1,
         );
-        assert_eq!(Directive::CondElse, parse_directive(".else").unwrap().1,);
-        assert_eq!(Directive::CondEndif, parse_directive(".endif").unwrap().1,);
+        assert_eq!(
+            Directive::CondElse,
+            parse_directive_wrapper(".else").unwrap().1,
+        );
+        assert_eq!(
+            Directive::CondEndif,
+            parse_directive_wrapper(".endif").unwrap().1,
+        );
+    }
+
+    fn parse_statement_wrapper(input: &str) -> VOIResult<(Option<LabelDef>, Statement)> {
+        parse_statement(Span::new(input, true))
     }
 
     #[test]
@@ -2076,7 +2125,9 @@ mod tests {
                     b: Operand("yy + c".to_string())
                 })
             ),
-            parse_statement("mov [[xx + b]], [[yy + c]]\n").unwrap().1,
+            parse_statement_wrapper("mov [[xx + b]], [[yy + c]]\n")
+                .unwrap()
+                .1,
         );
         assert_eq!(
             (
@@ -2086,7 +2137,7 @@ mod tests {
                     a: Operand("ddc   ".to_string()),
                 })
             ),
-            parse_statement("   bcc   ddc   \n").unwrap().1,
+            parse_statement_wrapper("   bcc   ddc   \n").unwrap().1,
         );
         assert_eq!(
             (
@@ -2096,7 +2147,7 @@ mod tests {
                     a: Operand("ddc   ".to_string()),
                 })
             ),
-            parse_statement(" xxxy:  bcc   ddc   \n").unwrap().1,
+            parse_statement_wrapper(" xxxy:  bcc   ddc   \n").unwrap().1,
         );
         assert_eq!(
             (
@@ -2106,36 +2157,40 @@ mod tests {
                     a: Operand("ddc  ".to_string()),
                 })
             ),
-            parse_statement("   bcc   ddc  # alala DDD \n").unwrap().1,
+            parse_statement_wrapper("   bcc   ddc  # alala DDD \n")
+                .unwrap()
+                .1,
         );
         assert_eq!(
             (None, Statement::LabelDef(LabelDef("llcc".to_string()))),
-            parse_statement("   llcc:   \n").unwrap().1,
+            parse_statement_wrapper("   llcc:   \n").unwrap().1,
         );
         assert_eq!(
             (None, Statement::LabelDef(LabelDef("llcc".to_string()))),
-            parse_statement("   llcc:# dki5!!!  \n").unwrap().1,
+            parse_statement_wrapper("   llcc:# dki5!!!  \n").unwrap().1,
         );
         assert_eq!(
             (
                 None,
                 Statement::VariableDef(VariableDef("lol".to_string(), "z*5  - 7   ".to_string()))
             ),
-            parse_statement("   lol = z*5 - 7   \n").unwrap().1,
+            parse_statement_wrapper("   lol = z*5 - 7   \n").unwrap().1,
         );
         assert_eq!(
             (
                 Some(LabelDef("ldx".to_string())),
                 Statement::VariableDef(VariableDef("lol".to_string(), "z*5  - 7   ".to_string()))
             ),
-            parse_statement(" ldx:  lol = z*5 - 7   \n").unwrap().1,
+            parse_statement_wrapper(" ldx:  lol = z*5 - 7   \n")
+                .unwrap()
+                .1,
         );
         assert_eq!(
             (
                 None,
                 Statement::VariableDef(VariableDef("lol".to_string(), "z*5  - 7".to_string()))
             ),
-            parse_statement("lol=z*5 - 7\n").unwrap().1,
+            parse_statement_wrapper("lol=z*5 - 7\n").unwrap().1,
         );
         assert_eq!(
             (
@@ -2149,7 +2204,7 @@ mod tests {
                     ]
                 ))
             ),
-            parse_statement(".int32 a,b,c\n").unwrap().1,
+            parse_statement_wrapper(".int32 a,b,c\n").unwrap().1,
         );
         assert_eq!(
             (
@@ -2163,7 +2218,7 @@ mod tests {
                     ]
                 ))
             ),
-            parse_statement("data: .int32 a,b,c\n").unwrap().1,
+            parse_statement_wrapper("data: .int32 a,b,c\n").unwrap().1,
         );
         assert_eq!(
             (
@@ -2177,7 +2232,9 @@ mod tests {
                     ]
                 ))
             ),
-            parse_statement(".int32 a,b,c  # xkdd03011#r^\n").unwrap().1,
+            parse_statement_wrapper(".int32 a,b,c  # xkdd03011#r^\n")
+                .unwrap()
+                .1,
         );
     }
 
@@ -3460,6 +3517,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Err(e) => {
                 match e {
                     nom::Err::Error(e) | nom::Err::Failure(e) => {
+                        let e = VerboseError {
+                            errors: e.errors.into_iter().map(|(i, k)| (*i.data(), k)).collect(),
+                        };
                         eprintln!("{}", convert_error(input.as_str(), e));
                         return Err("Failure while parsing".into());
                     }

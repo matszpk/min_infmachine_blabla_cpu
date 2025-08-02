@@ -15,5 +15,6 @@ path = "src/asm.rs"
 min_infmachine = { path = "../min_infmachine", version = "0.1.0" }
 min_infmachine_lltk = { path = "../min_infmachine_lltk", version = "0.1.0" }
 nom = "7.1"
+nom-span = "0.1.2"
 somni-expr = "0.1"
 thiserror = "1.0"
