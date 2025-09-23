@@ -36,6 +36,9 @@ use somni_expr::{Context, TypeSet128};
 // Offset must be non-negative.
 // .space OFFSET[, FILL] - same as .skip.
 // .string 'string1',.... - put strings in UTF-8.
+// .include 'file' - include file to source.
+// .if COND/.else/.endif - conditional.
+// .error 'error' - throw user error.
 // Data directives:
 // directive DATA0,DATA1,...... - put to code data.
 // '.byte', '.int8' - put bytes. Element are bytes.
@@ -44,6 +47,7 @@ use somni_expr::{Context, TypeSet128};
 // '.qword', '.int64' - put quad words. Element are 64-bit words.
 // '.oword', '.int128' - put octo words. Element are 128-bit words.
 // '.mword', '.mint' - put machine words. Element are machine bit words.
+//
 // Mnemonic are in lowercase.
 // Instruction formats:
 // mov [[dest]], [[source]]
@@ -184,6 +188,7 @@ enum Directive {
     CondElse,
     CondEndif,
     Include(String),
+    ErrorDir(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -567,6 +572,13 @@ fn parse_directive(input: Span) -> VOIResult<Directive> {
                 )),
                 |(_, a)| Directive::Include(a),
             ),
+            map(
+                tuple((
+                    preceded(cc::space0, bc::tag(".error")),
+                    preceded(cc::space0, escaped_string),
+                )),
+                |(_, a)| Directive::ErrorDir(a),
+            ),
         )),
     )(input)
 }
@@ -724,6 +736,8 @@ enum AssembleError {
     UnclosedCond,
     #[error("No conditional before")]
     NoCondBefore,
+    #[error("User error: {0}")]
+    UserError(String),
 }
 
 #[derive(Debug)]
@@ -1551,6 +1565,11 @@ fn pass_assemble(
                     if cond_stack.pop().is_none() {
                         return Err(AssembleError::NoCondBefore.to_pos(file.clone(), line_no));
                     }
+                }
+                Directive::ErrorDir(err_str) => {
+                    return Err(
+                        AssembleError::UserError(err_str.to_string()).to_pos(file.clone(), line_no)
+                    );
                 }
                 Directive::Include(_) => {
                     panic!("Unexpected!");
