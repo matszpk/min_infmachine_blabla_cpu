@@ -1567,9 +1567,10 @@ fn pass_assemble(
                     }
                 }
                 Directive::ErrorDir(err_str) => {
-                    return Err(
-                        AssembleError::UserError(err_str.to_string()).to_pos(file.clone(), line_no)
-                    );
+                    if do_stmt {
+                        return Err(AssembleError::UserError(err_str.to_string())
+                            .to_pos(file.clone(), line_no));
+                    }
                 }
                 Directive::Include(_) => {
                     panic!("Unexpected!");
