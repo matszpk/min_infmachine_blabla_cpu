@@ -21,7 +21,7 @@ fn get_gcounter() -> u128 {
     GCOUNTER.get()
 }
 
-fn anon_local_labels(b: &mut MIStdSVHBuilder) -> LocalLabels<MIStdSVHBuilder, String> {
+fn anon_local_labels(b: &mut MIStdSVHBuilder) -> LocalLabels<'_, MIStdSVHBuilder, String> {
     let label = format!("__anon_{}__", get_inc_gcounter());
     let mut l = LocalLabels::new(b, &label);
     l.l("__start__");

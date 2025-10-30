@@ -219,7 +219,7 @@ enum SourceError<'a> {
 
 type FinalVOIResult<'a, T> = IResult<Span<'a>, T, SourceError<'a>>;
 
-fn identifier(input: Span) -> VIResult {
+fn identifier(input: Span<'_>) -> VIResult<'_> {
     context(
         "identifier",
         recognize(pair(
@@ -229,7 +229,7 @@ fn identifier(input: Span) -> VIResult {
     )(input)
 }
 
-fn escaped_string(input: Span) -> VOIResult<String> {
+fn escaped_string(input: Span<'_>) -> VOIResult<'_, String> {
     context(
         "parse_string",
         map(
@@ -250,7 +250,7 @@ fn escaped_string(input: Span) -> VOIResult<String> {
     )(input)
 }
 
-fn parse_expr(input: Span) -> VOIResult<String> {
+fn parse_expr(input: Span<'_>) -> VOIResult<'_, String> {
     context(
         "parse_expr",
         map(
@@ -276,12 +276,12 @@ fn parse_expr(input: Span) -> VOIResult<String> {
                     || c == '>'
                     || c == '$'
             }),
-            |x: Span| x.data().replace("-", " -").replace("$", " __pc__ "),
+            |x: Span<'_>| x.data().replace("-", " -").replace("$", " __pc__ "),
         ),
     )(input)
 }
 
-pub fn empty_or_comment(input: Span) -> VOIResult<()> {
+pub fn empty_or_comment(input: Span<'_>) -> VOIResult<'_, ()> {
     value(
         (),
         many0_count(alt((
@@ -299,7 +299,7 @@ pub fn empty_or_comment(input: Span) -> VOIResult<()> {
     )(input)
 }
 
-fn parse_label_def(input: Span) -> VOIResult<LabelDef> {
+fn parse_label_def(input: Span<'_>) -> VOIResult<'_, LabelDef> {
     context(
         "label_def",
         map(
@@ -312,7 +312,7 @@ fn parse_label_def(input: Span) -> VOIResult<LabelDef> {
     )(input)
 }
 
-fn parse_variable_def(input: Span) -> VOIResult<VariableDef> {
+fn parse_variable_def(input: Span<'_>) -> VOIResult<'_, VariableDef> {
     context(
         "variable_def",
         map(
@@ -326,11 +326,11 @@ fn parse_variable_def(input: Span) -> VOIResult<VariableDef> {
     )(input)
 }
 
-fn parse_comma(input: Span) -> VOIResult<()> {
+fn parse_comma(input: Span<'_>) -> VOIResult<'_, ()> {
     value((), tuple((cc::space0, bc::tag(","), cc::space0)))(input)
 }
 
-fn abs2_mnemonic(input: Span) -> VOIResult<Abs2Mnemonic> {
+fn abs2_mnemonic(input: Span<'_>) -> VOIResult<'_, Abs2Mnemonic> {
     context(
         "abs2_mnemonic",
         alt((
@@ -344,7 +344,7 @@ fn abs2_mnemonic(input: Span) -> VOIResult<Abs2Mnemonic> {
     )(input)
 }
 
-fn rel_mnemonic(input: Span) -> VOIResult<RelMnemonic> {
+fn rel_mnemonic(input: Span<'_>) -> VOIResult<'_, RelMnemonic> {
     context(
         "rel_mnemonic",
         alt((
@@ -354,7 +354,7 @@ fn rel_mnemonic(input: Span) -> VOIResult<RelMnemonic> {
     )(input)
 }
 
-fn abs_mnemonic(input: Span) -> VOIResult<AbsMnemonic> {
+fn abs_mnemonic(input: Span<'_>) -> VOIResult<'_, AbsMnemonic> {
     context(
         "abs_mnemonic",
         alt((
@@ -368,7 +368,7 @@ fn abs_mnemonic(input: Span) -> VOIResult<AbsMnemonic> {
     )(input)
 }
 
-fn imm_mnemonic(input: Span) -> VOIResult<ImmMnemonic> {
+fn imm_mnemonic(input: Span<'_>) -> VOIResult<'_, ImmMnemonic> {
     context(
         "imm_mnemonic",
         alt((
@@ -378,7 +378,7 @@ fn imm_mnemonic(input: Span) -> VOIResult<ImmMnemonic> {
     )(input)
 }
 
-fn impl_mnemonic(input: Span) -> VOIResult<ImplMnemonic> {
+fn impl_mnemonic(input: Span<'_>) -> VOIResult<'_, ImplMnemonic> {
     context(
         "impl_mnemonic",
         alt((
@@ -391,7 +391,7 @@ fn impl_mnemonic(input: Span) -> VOIResult<ImplMnemonic> {
     )(input)
 }
 
-fn ind_operand(input: Span) -> VOIResult<Operand> {
+fn ind_operand(input: Span<'_>) -> VOIResult<'_, Operand> {
     context(
         "ind_operand",
         map(
@@ -405,7 +405,7 @@ fn ind_operand(input: Span) -> VOIResult<Operand> {
     )(input)
 }
 
-fn abs_operand(input: Span) -> VOIResult<Operand> {
+fn abs_operand(input: Span<'_>) -> VOIResult<'_, Operand> {
     context(
         "abs_operand",
         map(
@@ -419,14 +419,14 @@ fn abs_operand(input: Span) -> VOIResult<Operand> {
     )(input)
 }
 
-fn imm_operand(input: Span) -> VOIResult<Operand> {
+fn imm_operand(input: Span<'_>) -> VOIResult<'_, Operand> {
     context(
         "abs_operand",
         map(preceded(cc::space0, parse_expr), |v| Operand(v.to_string())),
     )(input)
 }
 
-fn parse_instruction(input: Span) -> VOIResult<Instruction> {
+fn parse_instruction(input: Span<'_>) -> VOIResult<'_, Instruction> {
     context(
         "instruction",
         alt((
@@ -482,7 +482,7 @@ fn parse_instruction(input: Span) -> VOIResult<Instruction> {
     )(input)
 }
 
-fn argument(input: Span) -> VOIResult<Argument> {
+fn argument(input: Span<'_>) -> VOIResult<'_, Argument> {
     context(
         "argument",
         map(preceded(cc::space0, parse_expr), |v| {
@@ -491,7 +491,7 @@ fn argument(input: Span) -> VOIResult<Argument> {
     )(input)
 }
 
-fn data_directive(input: Span) -> VOIResult<DataDirective> {
+fn data_directive(input: Span<'_>) -> VOIResult<'_, DataDirective> {
     context(
         "data_directive",
         alt((
@@ -511,7 +511,7 @@ fn data_directive(input: Span) -> VOIResult<DataDirective> {
     )(input)
 }
 
-fn parse_directive(input: Span) -> VOIResult<Directive> {
+fn parse_directive(input: Span<'_>) -> VOIResult<'_, Directive> {
     context(
         "directive",
         alt((
@@ -583,7 +583,7 @@ fn parse_directive(input: Span) -> VOIResult<Directive> {
     )(input)
 }
 
-fn parse_statement(input: Span) -> VOIResult<(Option<LabelDef>, Statement)> {
+fn parse_statement(input: Span<'_>) -> VOIResult<'_, (Option<LabelDef>, Statement)> {
     context(
         "statement",
         terminated(
@@ -1832,7 +1832,7 @@ fn assemble(statements: &[(Rc<String>, usize, Statement)]) -> Result<Vec<u8>, Po
 mod tests {
     use super::*;
 
-    fn escaped_string_wrapper(input: &str) -> VOIResult<String> {
+    fn escaped_string_wrapper(input: &str) -> VOIResult<'_, String> {
         escaped_string(Span::new(input, true))
     }
 
@@ -1854,7 +1854,7 @@ mod tests {
         );
     }
 
-    fn parse_instruction_wrapper(input: &str) -> VOIResult<Instruction> {
+    fn parse_instruction_wrapper(input: &str) -> VOIResult<'_, Instruction> {
         parse_instruction(Span::new(input, true))
     }
 
@@ -2102,7 +2102,7 @@ mod tests {
         );
     }
 
-    fn parse_directive_wrapper(input: &str) -> VOIResult<Directive> {
+    fn parse_directive_wrapper(input: &str) -> VOIResult<'_, Directive> {
         parse_directive(Span::new(input, true))
     }
 
@@ -2340,7 +2340,7 @@ mod tests {
         );
     }
 
-    fn parse_statement_wrapper(input: &str) -> VOIResult<(Option<LabelDef>, Statement)> {
+    fn parse_statement_wrapper(input: &str) -> VOIResult<'_, (Option<LabelDef>, Statement)> {
         parse_statement(Span::new(input, true))
     }
 
