@@ -1,7 +1,11 @@
 [package]
 name = "min_infmachine_blabla_cpu"
 version = "0.1.0"
+authors = ["Mateusz Szpakowski"]
+license = "Apache-2.0"
 edition = "2024"
+description = "The MinInfMachine BLABLA CPU"
+repository = "https://github.com/matszpk/min_infmachine_blabla_cpu"
 
 [[bin]]
 name = "blabla_cpu_gen"
@@ -12,8 +16,8 @@ name = "blabla_cpu_asm"
 path = "src/asm.rs"
 
 [dependencies]
-min_infmachine = { path = "../min_infmachine", version = "0.1.0" }
-min_infmachine_lltk = { path = "../min_infmachine_lltk", version = "0.1.0" }
+min_infmachine = "0.1.0"
+min_infmachine_lltk = "0.1.0"
 nom = "7.1"
 nom-span = "0.1.2"
 somni-expr = "0.1"
