@@ -1,0 +1,21 @@
+                .bits 16
+                MAX_BITS=128
+                bne 4*(MAX_BITS>>2)
+                .skip 4*(MAX_BITS>>3)-(($+1)>>1)
+
+                zero=3
+                arg0=1
+                arg1=2
+
+                mov [zero],0
+                call shl
+                stop
+shl:
+loop:           clc
+                sbc [arg1],[zero]
+                bcc end
+                clc
+                ror [arg0]
+                clc
+                bcc loop
+end:            ret

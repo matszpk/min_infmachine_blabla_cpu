@@ -1,0 +1,31 @@
+                .bits 16
+                MAX_BITS=128
+                REG_NUM=8
+                bne REG_NUM*(MAX_BITS>>2)
+                .skip REG_NUM*(MAX_BITS>>3)-(($+1)>>1)
+
+                reslo=2
+                reshi=3
+                arg0=4
+                arg1=5
+                arg0hi=6
+
+start:          call mul
+                stop
+
+mul:
+                mov [reslo], 0
+                mov [reshi], 0
+                mov [arg0hi], 0
+loop:           clc
+                ror [arg1]
+                bcc noadd
+                clc
+                adc [reslo], [arg0]
+                adc [reshi], [arg0hi]
+noadd:          clc
+                adc [arg0], [arg0]
+                adc [arg0hi], [arg0hi]
+                mov [arg1], [arg1]
+                bne loop
+                ret
