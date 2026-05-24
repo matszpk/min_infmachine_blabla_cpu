@@ -23,6 +23,28 @@ min_infmachine_exec -M machine.toml -m PROGRAM
 
 where `PROGRAM` is binaries of BLABLA program. It can be built by using `blabla_cpu_asm`.
 
+Simple example of usage with example `program/mul.blasm`:
+
+```
+./target/release/blabla_cpu_gen 5 true > machine.toml # generate 32-bit machine
+./target/release/blabla_cpu_asm ./programs/mul.blasm mul.blbin # built multiply program
+# execute MinInfMachine in debug mode
+min_infmachine_exec -D -M machine.toml -m mul.blbin
+```
+
+In min_infmachine_exec in debug mode:
+
+```
+# put two arguments to memory (start from address 4 -> 16 byte)
+putmem 16 4849196 7794821
+# execute
+exec
+# print result
+mem 8 16 d8
+# exit
+exit
+```
+
 ## Architecture.
 
 The BLABLA CPU instruction format is string of nibbles (4-bit packs) in form:
